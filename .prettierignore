@@ -1,0 +1,13 @@
+node_modules
+dist
+.next
+coverage
+pnpm-lock.yaml
+prompt.md
+**/prisma/migrations/**
+
+# Expo
+apps/mobile/.expo/
+apps/mobile/.expo-export-check/
+apps/mobile/android/
+apps/mobile/ios/

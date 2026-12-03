@@ -1,0 +1,52 @@
+# Local development infrastructure. Start with: docker compose up -d
+# The API and web apps run on the host with `pnpm dev` (hot reload). To run the API in a
+# container as well, use: docker compose --profile app up -d --build
+services:
+  postgres:
+    # pgvector image: PostgreSQL 16 + the `vector` extension needed by the AI phase.
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: cip
+      POSTGRES_PASSWORD: cip_local_password
+      POSTGRES_DB: cip_dev
+    ports: ['5432:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cip -d cip_dev']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports: ['6379:6379']
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  # Local SMTP catcher: open http://localhost:8025 to read verification/invite emails.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ['1025:1025', '8025:8025']
+
+  api:
+    profiles: ['app']
+    build: { context: ., dockerfile: infrastructure/docker/api.Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://cip:cip_local_password@postgres:5432/cip_dev?schema=public
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+    ports: ['4000:4000']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
