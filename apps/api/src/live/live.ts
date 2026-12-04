@@ -19,81 +19,20 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { Prisma } from '@prisma/client';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
-import { AccessToken, RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
-import { PERMISSIONS } from '@cip/shared-types';
 import { AuthenticatedUser, CurrentUser, Public } from '../common/auth/decorators';
 import { ScopeService } from '../common/auth/scope.service';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { AppConfig } from '../config/app-config.service';
 import { Inbox } from '../notifications/inbox';
+import { liveRole, LiveKitService, roomName, type Role } from './livekit';
+import { RecordingsService } from './recordings';
+
+export { liveRole, LiveKitService, roomName } from './livekit';
+export type { RecordingInfo, Role } from './livekit';
 
 /** Hosts may open the room this long before the scheduled start. */
 const HOST_EARLY_MS = 15 * 60_000;
 /** Rooms stay joinable this long after the scheduled end (classes overrun). */
 const LATE_MS = 30 * 60_000;
-
-export const roomName = (sessionId: string) => `class-${sessionId}`;
-
-/** Thin wrapper over the LiveKit server SDK, so tests can substitute the room API. */
-@Injectable()
-export class LiveKitService {
-  constructor(private readonly config: AppConfig) {}
-
-  get enabled(): boolean {
-    return Boolean(this.config.get('LIVEKIT_URL'));
-  }
-
-  get url(): string {
-    return this.config.get('LIVEKIT_URL')!;
-  }
-
-  async token(opts: {
-    identity: string;
-    name: string;
-    room: string;
-    host: boolean;
-    ttlSec: number;
-  }): Promise<string> {
-    const at = new AccessToken(
-      this.config.get('LIVEKIT_API_KEY'),
-      this.config.get('LIVEKIT_API_SECRET'),
-      {
-        identity: opts.identity,
-        name: opts.name,
-        ttl: opts.ttlSec,
-        metadata: JSON.stringify({ role: opts.host ? 'host' : 'student' }),
-      },
-    );
-    at.addGrant({
-      roomJoin: true,
-      room: opts.room,
-      canSubscribe: true,
-      // Students listen and use chat/raise-hand (data); hosts present.
-      canPublish: opts.host,
-      canPublishData: true,
-      roomAdmin: opts.host,
-    });
-    return at.toJwt();
-  }
-
-  receiver(): WebhookReceiver {
-    return new WebhookReceiver(
-      this.config.get('LIVEKIT_API_KEY')!,
-      this.config.get('LIVEKIT_API_SECRET')!,
-    );
-  }
-
-  async closeRoom(room: string): Promise<void> {
-    const http = this.url.replace(/^ws/, 'http');
-    await new RoomServiceClient(
-      http,
-      this.config.get('LIVEKIT_API_KEY'),
-      this.config.get('LIVEKIT_API_SECRET'),
-    ).deleteRoom(room);
-  }
-}
-
-type Role = 'host' | 'student';
 
 @Injectable()
 export class LiveClassesService {
@@ -103,6 +42,7 @@ export class LiveClassesService {
     private readonly scope: ScopeService,
     private readonly livekit: LiveKitService,
     private readonly inbox: Inbox,
+    private readonly recordings: RecordingsService,
   ) {}
 
   private async load(id: string) {
@@ -117,22 +57,8 @@ export class LiveClassesService {
     return s;
   }
 
-  /** Host = the class teacher, another teacher of the batch, or staff with LIVE_CLASSES_START. */
-  private async roleFor(
-    user: AuthenticatedUser,
-    s: { teacherId: string; batchId: string },
-  ): Promise<Role> {
-    if (user.permissions.has(PERMISSIONS.LIVE_CLASSES_START)) return 'host';
-    const teacherId = await this.scope.teacherId(user);
-    if (teacherId) {
-      if (teacherId === s.teacherId) return 'host';
-      const assigned = await this.prisma.batchTeacher.findFirst({
-        where: { batchId: s.batchId, teacherId },
-      });
-      if (assigned) return 'host';
-    }
-    if (await this.scope.studentInBatch(user, s.batchId)) return 'student';
-    throw new NotFoundException('Class not found');
+  private roleFor(user: AuthenticatedUser, s: { teacherId: string; batchId: string }) {
+    return liveRole(this.prisma, this.scope, user, s);
   }
 
   private state(
@@ -173,6 +99,10 @@ export class LiveClassesService {
       configured: this.livekit.enabled,
       liveStartedAt: s.liveStartedAt,
       liveEndedAt: s.liveEndedAt,
+      recording: {
+        available: this.recordings.enabled,
+        active: await this.recordings.active(s.id),
+      },
       ...this.state(s, role),
     };
   }
@@ -228,11 +158,26 @@ export class LiveClassesService {
       where: { classSessionId: id, leftAt: null },
       data: { leftAt: new Date() },
     });
+    await this.recordings
+      .stopForSession(id)
+      .catch((err) => this.logger.error({ err, id }, 'Could not stop recording'));
     // Disconnect everyone. Best effort: the room also closes on its own once empty.
     await this.livekit
       .closeRoom(roomName(id))
       .catch((err) => this.logger.warn({ err, id }, 'Could not close LiveKit room'));
     return this.status(user, id);
+  }
+
+  /**
+   * Called by the host's browser once connected (the room must exist before LiveKit can record
+   * it). Idempotent; returns whether a recording is running.
+   */
+  async startRecording(user: AuthenticatedUser, id: string) {
+    const s = await this.load(id);
+    if ((await this.roleFor(user, s)) !== 'host') throw new NotFoundException('Class not found');
+    if (!this.recordings.enabled) return { recording: false, reason: 'not_configured' as const };
+    const recordingId = await this.recordings.ensureRecording(id);
+    return { recording: Boolean(recordingId) };
   }
 
   /** Minutes each student spent in the live room (from LiveKit webhooks). */
@@ -252,6 +197,11 @@ export class LiveClassesService {
       .catch(() => {
         throw new UnauthorizedException('Invalid signature');
       });
+    if (evt.event === 'egress_ended' || evt.event === 'egress_updated') {
+      const egressId = evt.egressInfo?.egressId;
+      if (egressId && evt.event === 'egress_ended') await this.recordings.onEgressEnded(egressId);
+      return { ok: true };
+    }
     const sessionId = evt.room?.name?.match(/^class-([0-9a-f-]{36})$/)?.[1];
     if (!sessionId) return { ignored: true };
     if (evt.id) {
@@ -293,6 +243,11 @@ export class LiveClassesService {
             },
             update: {},
           });
+        // A host arriving starts the recording (covers hosts whose browser didn't ask).
+        if (p && hostMetadata(p.metadata))
+          await this.recordings
+            .ensureRecording(sessionId)
+            .catch((err) => this.logger.error({ err, sessionId }, 'Could not start recording'));
         break;
       case 'participant_left':
       case 'participant_connection_aborted':
@@ -311,11 +266,20 @@ export class LiveClassesService {
           where: { id: sessionId, liveStartedAt: { not: null }, liveEndedAt: null },
           data: { liveEndedAt: at },
         });
+        await this.recordings.stopForSession(sessionId);
         break;
       default:
         break;
     }
     return { ok: true };
+  }
+}
+
+function hostMetadata(metadata: string | undefined): boolean {
+  try {
+    return (JSON.parse(metadata || '{}') as { role?: string }).role === 'host';
+  } catch {
+    return false;
   }
 }
 
@@ -356,6 +320,12 @@ export class LiveController {
   @HttpCode(200)
   end(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.live.end(user, id);
+  }
+
+  @Post('sessions/:id/recording')
+  @HttpCode(200)
+  startRecording(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.live.startRecording(user, id);
   }
 
   @Get('sessions/:id/participation')

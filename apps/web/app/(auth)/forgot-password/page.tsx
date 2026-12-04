@@ -28,7 +28,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <form className="space-y-4" onSubmit={onSubmit}>
-      <h1 className="text-xl font-semibold">Reset your password</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
       {message ? (
         <Notice>{message}</Notice>
       ) : (

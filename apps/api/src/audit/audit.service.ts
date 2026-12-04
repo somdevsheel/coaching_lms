@@ -102,7 +102,32 @@ export class AuditController {
       this.prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q) }),
       this.prisma.auditLog.count({ where }),
     ]);
-    return paginated(items, total, q);
+    // Resolve actor names for display; the log keeps only the user id.
+    const ids = [...new Set(items.map((i) => i.actorUserId).filter((x): x is string => !!x))];
+    const users = ids.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true,
+            email: true,
+            profile: { select: { firstName: true, lastName: true } },
+          },
+        })
+      : [];
+    const byId = new Map(users.map((u) => [u.id, u]));
+    const withActors = items.map((i) => {
+      const u = i.actorUserId ? byId.get(i.actorUserId) : undefined;
+      return {
+        ...i,
+        actor: u
+          ? {
+              name: u.profile ? `${u.profile.firstName} ${u.profile.lastName}`.trim() : null,
+              email: u.email,
+            }
+          : null,
+      };
+    });
+    return paginated(withActors, total, q);
   }
 }
 

@@ -75,6 +75,13 @@ const envSchema = z
       .optional(),
     LIVEKIT_API_KEY: z.string().min(3).optional(),
     LIVEKIT_API_SECRET: z.string().min(10).optional(),
+    /**
+     * Record online classes with LiveKit Egress and publish them to the batch. Needs
+     * STORAGE_DRIVER=s3 with access keys: LiveKit's recorder uploads straight to the bucket.
+     */
+    LIVE_RECORDING_ENABLED: bool.default(true),
+    /** Recording resolution. 1080p keeps shared slides legible; 720p halves size and cost. */
+    LIVE_RECORDING_QUALITY: z.enum(['720p', '1080p']).default('1080p'),
 
     /** Expo push notifications for the mobile app. */
     PUSH_ENABLED: bool.default(true),
@@ -93,6 +100,9 @@ const envSchema = z
     /** Institute-wide estimated spend cap per calendar month; requests stop once reached. */
     AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).default(25),
     PDFTOTEXT_PATH: z.string().default('pdftotext'),
+
+    /** Enables GET /api/v1/metrics (Prometheus) for scrapers presenting this bearer token. */
+    METRICS_TOKEN: z.string().min(16).optional(),
 
     SWAGGER_ENABLED: bool.optional(),
     /** Only honoured when NODE_ENV=test. */
@@ -175,7 +185,10 @@ const envSchema = z
 export type Env = z.infer<typeof envSchema>;
 
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const parsed = envSchema.safeParse(raw);
+  // `KEY=` (blank) means "not set", so optional integrations stay off instead of failing format
+  // checks.
+  const cleaned = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== ''));
+  const parsed = envSchema.safeParse(cleaned);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `  - ${i.path.join('.')}: ${i.message}`)

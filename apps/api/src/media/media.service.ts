@@ -86,6 +86,9 @@ async function walk(dir: string): Promise<string[]> {
   return out;
 }
 
+/** Placeholder checksum for files that arrive in storage without passing through this server. */
+const PENDING_SHA256 = '0'.repeat(64);
+
 @Injectable()
 export class MediaService implements OnModuleDestroy {
   private readonly logger = new Logger('Media');
@@ -93,6 +96,7 @@ export class MediaService implements OnModuleDestroy {
   private readonly connection: Redis;
   private worker?: Worker;
   private readonly tmpRoot: string;
+  private readonly readyListeners: ((mediaId: string) => Promise<void>)[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -195,6 +199,37 @@ export class MediaService implements OnModuleDestroy {
     return asset;
   }
 
+  /** Called after a video finishes transcoding (e.g. to publish a class recording). */
+  onVideoReady(fn: (mediaId: string) => Promise<void>): void {
+    this.readyListeners.push(fn);
+  }
+
+  /**
+   * Registers a video that is already in storage (a LiveKit recording) and starts transcoding.
+   * The checksum is filled in by the transcoder, which downloads the file anyway.
+   */
+  async registerStoredVideo(opts: {
+    storageKey: string;
+    name: string;
+    sizeBytes: number;
+    uploadedById: string;
+  }): Promise<MediaAsset> {
+    const asset = await this.prisma.mediaAsset.create({
+      data: {
+        kind: 'VIDEO',
+        status: 'UPLOADED',
+        originalName: opts.name.slice(0, 200),
+        mimeType: 'video/mp4',
+        sizeBytes: BigInt(opts.sizeBytes),
+        sha256: PENDING_SHA256,
+        storageKey: opts.storageKey,
+        uploadedById: opts.uploadedById,
+      },
+    });
+    await this.enqueue(asset.id);
+    return asset;
+  }
+
   private async enqueue(mediaId: string): Promise<void> {
     if (this.inline) {
       await this.transcode(mediaId).catch(() => undefined);
@@ -217,6 +252,11 @@ export class MediaService implements OnModuleDestroy {
     try {
       const src = join(work, 'source');
       await this.storage.download(asset.storageKey, src);
+      if (asset.sha256 === PENDING_SHA256)
+        await this.prisma.mediaAsset.update({
+          where: { id: mediaId },
+          data: { sha256: await sha256File(src) },
+        });
       const info = await probe(this.config.get('FFPROBE_PATH'), src);
       const out = join(work, 'hls');
       await transcodeToHls(this.config.get('FFMPEG_PATH'), src, out, info);
@@ -241,6 +281,10 @@ export class MediaService implements OnModuleDestroy {
         },
       });
       this.logger.log({ mediaId, durationSec: info.durationSec }, 'Video ready');
+      for (const fn of this.readyListeners)
+        await fn(mediaId).catch((err) =>
+          this.logger.error({ err, mediaId }, 'Video-ready listener failed'),
+        );
     } catch (err) {
       await this.prisma.mediaAsset.update({
         where: { id: mediaId },
@@ -292,12 +336,13 @@ export class MediaService implements OnModuleDestroy {
 
   async remove(user: AuthenticatedUser, id: string): Promise<void> {
     const m = await this.findOwned(user, id);
-    const [lessons, attachments] = await Promise.all([
+    const [lessons, attachments, recordings] = await Promise.all([
       this.prisma.lesson.count({ where: { mediaId: id } }),
       this.prisma.submissionAttachment.count({ where: { mediaId: id } }),
+      this.prisma.classRecording.count({ where: { mediaAssetId: id, deletedAt: null } }),
     ]);
-    if (lessons || attachments)
-      throw new ConflictException('This file is used by a lesson or submission');
+    if (lessons || attachments || recordings)
+      throw new ConflictException('This file is used by a lesson, submission or class recording');
     await this.prisma.$transaction(async (tx) => {
       await tx.mediaAsset.update({ where: { id }, data: { deletedAt: new Date() } });
       await this.audit.log(

@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppConfig } from './config/app-config.service';
+import { metricsMiddleware } from './metrics/metrics';
 
 /** Shared HTTP setup for the real server and the e2e test harness. */
 export function configureApp(app: NestExpressApplication): INestApplication {
@@ -12,6 +13,7 @@ export function configureApp(app: NestExpressApplication): INestApplication {
   app.useLogger(app.get(Logger));
   app.set('trust proxy', config.get('TRUST_PROXY') ? 1 : false);
   app.disable('x-powered-by');
+  app.use(metricsMiddleware);
   app.use(helmet());
   app.use(cookieParser(config.get('COOKIE_SECRET')));
   // LiveKit posts webhooks as application/webhook+json; parse it so the raw body is kept for signatures.

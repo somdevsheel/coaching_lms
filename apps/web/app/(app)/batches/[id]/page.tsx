@@ -9,14 +9,18 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  Input,
   Loading,
   PageHeader,
   Pagination,
   Select,
   StatusBadge,
   Table,
+  BackLink,
+  Person,
+  ProgressBar,
+  SearchField,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { useOptions } from '@/components/options';
 import { SessionsList } from '@/components/sessions-list';
 import { api, errorMessage, formatDate, instituteDate } from '@/lib/api';
@@ -124,21 +128,73 @@ export default function BatchDetail() {
 
   return (
     <>
+      <BackLink href={user?.type === 'TEACHER' ? '/my/batches' : '/batches'}>
+        {user?.type === 'TEACHER' ? 'My batches' : 'All batches'}
+      </BackLink>
       <PageHeader
+        eyebrow={b.code}
         title={b.name}
-        description={`${b.code} · ${b.course.title} · ${formatDate(b.startDate)} – ${formatDate(b.endDate)}${b.classroom ? ` · ${b.classroom.name}` : ''}`}
+        description={b.course.title}
         actions={<StatusBadge status={b.status} />}
       />
+      <div className="surface shadow-card mb-6 grid divide-y divide-[var(--border)] rounded-2xl border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {[
+          {
+            icon: 'users' as const,
+            label: 'Students',
+            value: (
+              <span>
+                {b._count.students}
+                {b.capacity ? (
+                  <span className="muted text-sm font-normal"> / {b.capacity} seats</span>
+                ) : null}
+              </span>
+            ),
+            extra: b.capacity ? (
+              <ProgressBar
+                value={(b._count.students / b.capacity) * 100}
+                tone={b._count.students >= b.capacity ? 'red' : 'blue'}
+                className="mt-2"
+                label="Seats filled"
+              />
+            ) : null,
+          },
+          { icon: 'presentation' as const, label: 'Teachers', value: b.teachers.length },
+          { icon: 'mapPin' as const, label: 'Classroom', value: b.classroom?.name ?? '—' },
+          {
+            icon: 'calendar' as const,
+            label: 'Runs',
+            value: (
+              <span className="text-base">
+                {formatDate(b.startDate)} – {b.endDate ? formatDate(b.endDate) : 'ongoing'}
+              </span>
+            ),
+          },
+        ].map((f) => (
+          <div key={f.label} className="p-4 sm:p-5">
+            <p className="muted flex items-center gap-1.5 text-xs font-medium">
+              <Icon name={f.icon} size={14} />
+              {f.label}
+            </p>
+            <div className="mt-1.5 text-xl font-semibold tracking-tight tabular-nums">
+              {f.value}
+            </div>
+            {f.extra}
+          </div>
+        ))}
+      </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <Card
-          title={`Students (${b._count.students}${b.capacity ? ` / ${b.capacity}` : ''})`}
+          title="Students"
+          icon="graduation"
+          description={`${b._count.students} enrolled`}
           className="lg:col-span-2"
         >
           {canAssignStudents && (
             <div className="mb-4 space-y-2">
-              <Input
+              <SearchField
                 label="Add student"
-                placeholder="Search admitted students by name or ID"
+                placeholder="Add a student: search admitted students by name or ID"
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
               />
@@ -146,9 +202,7 @@ export default function BatchDetail() {
                 <ul className="divide-y divide-[var(--border)] text-sm">
                   {candidates.data.map((s) => (
                     <li key={s.id} className="flex items-center justify-between py-2">
-                      <span>
-                        {fullName(s.user.profile)} <span className="muted">({s.studentCode})</span>
-                      </span>
+                      <Person size="sm" name={fullName(s.user.profile)} sub={s.studentCode} />
                       <Button
                         variant="secondary"
                         loading={addStudent.isPending && addStudent.variables === s.id}
@@ -171,7 +225,7 @@ export default function BatchDetail() {
           ) : roster.error ? (
             <ErrorState message={errorMessage(roster.error)} />
           ) : !roster.data?.items.length ? (
-            <EmptyState title="No students in this batch" />
+            <EmptyState icon="graduation" title="No students in this batch" />
           ) : (
             <>
               <Table
@@ -183,8 +237,12 @@ export default function BatchDetail() {
                     : undefined
                 }
                 columns={[
-                  { header: 'Name', cell: (r) => fullName(r.student.user.profile) },
-                  { header: 'ID', cell: (r) => r.student.studentCode },
+                  {
+                    header: 'Student',
+                    cell: (r) => (
+                      <Person name={fullName(r.student.user.profile)} sub={r.student.studentCode} />
+                    ),
+                  },
                   { header: 'Joined', cell: (r) => formatDate(r.joinedAt) },
                   { header: 'Status', cell: (r) => <StatusBadge status={r.student.status} /> },
                   ...(canAssignStudents
@@ -194,6 +252,7 @@ export default function BatchDetail() {
                           cell: (r: RosterRow) => (
                             <Button
                               variant="ghost"
+                              className="!px-2 text-xs text-red-600 dark:text-red-400"
                               onClick={() =>
                                 confirm('Remove from batch?') && removeStudent.mutate(r.student.id)
                               }
@@ -216,17 +275,20 @@ export default function BatchDetail() {
           )}
         </Card>
         <div className="space-y-6">
-          <Card title="Teachers">
-            <ul className="space-y-2 text-sm">
+          <Card title="Teachers" icon="presentation">
+            <ul className="space-y-3 text-sm">
               {b.teachers.map((t) => (
-                <li key={t.id} className="flex items-center justify-between">
-                  <span>
-                    {fullName(t.teacher.user.profile)}
-                    {t.subject ? ` · ${t.subject.name}` : ''}
-                    {t.isPrimary ? ' (primary)' : ''}
-                  </span>
+                <li key={t.id} className="flex items-center justify-between gap-2">
+                  <Person
+                    name={fullName(t.teacher.user.profile)}
+                    sub={`${t.subject?.name ?? 'All subjects'}${t.isPrimary ? ' · primary' : ''}`}
+                  />
                   {can(user, PERMISSIONS.TEACHERS_ASSIGN) && (
-                    <Button variant="ghost" onClick={() => removeTeacher.mutate(t.id)}>
+                    <Button
+                      variant="ghost"
+                      className="!px-2 text-xs text-red-600 dark:text-red-400"
+                      onClick={() => removeTeacher.mutate(t.id)}
+                    >
                       Remove
                     </Button>
                   )}
@@ -265,7 +327,7 @@ export default function BatchDetail() {
               </div>
             )}
           </Card>
-          <Card title="Upcoming classes (14 days)">
+          <Card title="Upcoming classes" description="Next 14 days" icon="calendar">
             <SessionsList
               fromDate={instituteDate()}
               toDate={instituteDate(14)}

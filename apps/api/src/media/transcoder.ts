@@ -17,7 +17,10 @@ export interface Rendition {
 
 /** Ladder used for course videos: lecture content compresses well, so bitrates are modest. */
 export const LADDER: Rendition[] = [
+  // 240p keeps classes watchable on weak mobile data.
+  { height: 240, videoKbps: 300, audioKbps: 64 },
   { height: 360, videoKbps: 700, audioKbps: 96 },
+  { height: 480, videoKbps: 1200, audioKbps: 96 },
   { height: 720, videoKbps: 2500, audioKbps: 128 },
   { height: 1080, videoKbps: 4500, audioKbps: 128 },
 ];
@@ -114,21 +117,21 @@ export async function transcodeToHls(
   const renditions = pickRenditions(info.height);
   // Generous ceiling: CPU-only veryfast encodes run well above real time.
   const timeoutMs = Math.max(10 * 60_000, info.durationSec * 3 * 1000 * renditions.length);
-  for (const r of renditions) {
+  // One pass: decode the source once and fan out to every rendition (re-decoding a long 1080p
+  // recording per rendition multiplied the processing time).
+  const split = renditions.map((_, i) => `[v${i}]`).join('');
+  const filter = [
+    `[0:v:0]split=${renditions.length}${split}`,
+    ...renditions.map((r, i) => `[v${i}]scale=-2:${r.height}[o${i}]`),
+  ].join(';');
+  const args = ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-filter_complex', filter];
+  for (const [i, r] of renditions.entries()) {
     const dir = join(outDir, String(r.height));
     await mkdir(dir, { recursive: true });
-    const args = [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-i',
-      input,
+    args.push(
       '-map',
-      '0:v:0',
+      `[o${i}]`,
       ...(info.hasAudio ? ['-map', '0:a:0'] : []),
-      '-vf',
-      `scale=-2:${r.height}`,
       '-c:v',
       'libx264',
       '-preset',
@@ -158,9 +161,9 @@ export async function transcodeToHls(
       '-hls_segment_filename',
       join(dir, 'seg_%04d.ts'),
       join(dir, 'index.m3u8'),
-    ];
-    await run(ffmpeg, args, timeoutMs);
+    );
   }
+  await run(ffmpeg, args, timeoutMs);
   await writeFile(
     join(outDir, 'master.m3u8'),
     masterPlaylist(renditions, info.width / info.height),

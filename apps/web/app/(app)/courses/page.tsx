@@ -16,7 +16,10 @@ import {
   StatusBadge,
   Table,
   Textarea,
+  SearchField,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { blank, useForm } from '@/components/form';
 import { useOptions } from '@/components/options';
 import { api, errorMessage, formatInr } from '@/lib/api';
@@ -53,10 +56,15 @@ export default function CoursesPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Academics"
         title="Courses"
+        description="Programmes you offer, their fees, batches and enrolments."
         actions={
           can(user, PERMISSIONS.COURSES_CREATE) && (
-            <Button onClick={() => setOpen(!open)}>{open ? 'Close' : 'New course'}</Button>
+            <Button onClick={() => setOpen(!open)}>
+              <Icon name={open ? 'close' : 'plus'} size={16} />
+              {open ? 'Close' : 'New course'}
+            </Button>
           )
         }
       />
@@ -139,19 +147,29 @@ export default function CoursesPage() {
           </form>
         </Card>
       )}
-      <div className="mb-4 max-w-md">
-        <Input
-          label="Search"
+      <Toolbar
+        end={
+          list.data ? (
+            <span className="muted text-sm">
+              {list.data.total} {list.data.total === 1 ? 'course' : 'courses'}
+            </span>
+          ) : null
+        }
+      >
+        <SearchField
+          label="Search courses"
+          className="w-full sm:w-80"
+          placeholder="Search title or code"
           value={list.search}
           onChange={(e) => list.setSearch(e.target.value)}
         />
-      </div>
+      </Toolbar>
       {list.isLoading ? (
         <Loading />
       ) : list.error ? (
-        <ErrorState message={errorMessage(list.error)} />
+        <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.items.length ? (
-        <EmptyState title="No courses yet" />
+        <EmptyState icon="book" title="No courses found" />
       ) : (
         <>
           <Table
@@ -159,10 +177,25 @@ export default function CoursesPage() {
             rowKey={(r) => r.id}
             rowHref={(r) => `/courses/${r.id}`}
             columns={[
-              { header: 'Title', cell: (r) => r.title },
-              { header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
+              {
+                header: 'Course',
+                cell: (r) => (
+                  <span className="flex items-center gap-3">
+                    <span className="brand-gradient flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white">
+                      <Icon name="book" size={16} />
+                    </span>
+                    <span className="leading-tight">
+                      <span className="block">{r.title}</span>
+                      <span className="muted block font-mono text-xs font-normal">{r.code}</span>
+                    </span>
+                  </span>
+                ),
+              },
               { header: 'Category', cell: (r) => r.category ?? '—' },
-              { header: 'Fee', cell: (r) => formatInr(r.priceInPaise) },
+              {
+                header: 'Fee',
+                cell: (r) => <span className="tabular-nums">{formatInr(r.priceInPaise)}</span>,
+              },
               { header: 'Batches', cell: (r) => r._count.batches },
               { header: 'Enrolled', cell: (r) => r._count.enrollments },
               { header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },

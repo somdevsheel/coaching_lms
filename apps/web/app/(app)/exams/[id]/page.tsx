@@ -18,6 +18,9 @@ import {
   Stat,
   StatusBadge,
   Textarea,
+  Person,
+  ProgressBar,
+  BackLink,
 } from '@/components/ui';
 import { api, errorMessage, fieldErrors, formatDateTime } from '@/lib/api';
 import type { ExamRow } from '@/lib/types';
@@ -31,6 +34,25 @@ interface Question {
   answerKey: unknown;
   marks: string | number;
   negativeMarks: string | number;
+}
+
+function RankBadge({ rank }: { rank: number | null }) {
+  const medal =
+    rank === 1
+      ? 'bg-amber-100 text-amber-800 ring-amber-300 dark:bg-amber-500/20 dark:text-amber-200'
+      : rank === 2
+        ? 'bg-slate-100 text-slate-700 ring-slate-300 dark:bg-slate-500/20 dark:text-slate-200'
+        : rank === 3
+          ? 'bg-orange-100 text-orange-800 ring-orange-300 dark:bg-orange-500/20 dark:text-orange-200'
+          : 'muted ring-transparent';
+  return (
+    <span
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ring-1 ${medal}`}
+      aria-label={rank ? `Rank ${rank}` : 'Unranked'}
+    >
+      {rank ?? '–'}
+    </span>
+  );
 }
 
 interface Results {
@@ -386,9 +408,11 @@ export default function ExamDetailPage() {
 
   return (
     <>
+      <BackLink href="/exams">All exams</BackLink>
       <PageHeader
+        eyebrow={`${e.subject?.name ?? 'Exam'} · ${e.mode === 'ONLINE' ? `Online, ${e.durationMinutes} min` : 'Offline'}`}
         title={e.title}
-        description={`${e.batch.name} · ${e.mode === 'ONLINE' ? `online, ${e.durationMinutes} min` : 'offline'} · ${formatDateTime(e.startsAt)} → ${formatDateTime(e.endsAt)}`}
+        description={`${e.batch.name} · ${formatDateTime(e.startsAt)} – ${formatDateTime(e.endsAt)}`}
         actions={
           <>
             <StatusBadge status={e.status} />
@@ -411,16 +435,40 @@ export default function ExamDetailPage() {
         </div>
       )}
       {results.data && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-4">
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label="Attempted"
+            icon="users"
             value={`${results.data.stats.attempted}/${results.data.rows.length}`}
+            hint={
+              results.data.rows.length
+                ? `${Math.round((results.data.stats.attempted / results.data.rows.length) * 100)}% of the batch`
+                : undefined
+            }
           />
-          <Stat label="Awaiting hand-marking" value={results.data.stats.pendingManualGrading} />
-          <Stat label="Average" value={results.data.stats.average ?? '—'} />
           <Stat
-            label={`Highest (of ${Number(e.maxMarks)})`}
+            label="Awaiting hand-marking"
+            icon="pencil"
+            tone={results.data.stats.pendingManualGrading ? 'amber' : 'slate'}
+            value={results.data.stats.pendingManualGrading}
+          />
+          <Stat
+            label="Average"
+            icon="chart"
+            tone="violet"
+            value={results.data.stats.average ?? '—'}
+            hint={
+              results.data.stats.average != null
+                ? `${Math.round((results.data.stats.average / Number(e.maxMarks)) * 100)}% of ${Number(e.maxMarks)}`
+                : undefined
+            }
+          />
+          <Stat
+            label="Highest"
+            icon="trophy"
+            tone="green"
             value={results.data.stats.highest ?? '—'}
+            hint={`out of ${Number(e.maxMarks)}`}
           />
         </div>
       )}
@@ -476,42 +524,86 @@ export default function ExamDetailPage() {
           </Card>
         )}
         {results.data && (
-          <Card title="Results">
+          <Card
+            title="Results"
+            icon="trophy"
+            description={
+              e.passMarks != null
+                ? `Pass mark ${Number(e.passMarks)} of ${Number(e.maxMarks)}`
+                : undefined
+            }
+            className={e.mode === 'OFFLINE' ? 'lg:col-span-2' : undefined}
+          >
             {e.mode === 'OFFLINE' && e.status === 'PUBLISHED' ? (
               <OfflineMarks examId={id} results={results.data} />
+            ) : !results.data.rows.length ? (
+              <EmptyState icon="users" title="No students in this batch" />
             ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {results.data.rows.map((r) => (
-                  <li key={r.studentId} className="py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span>
-                        {r.firstName} {r.lastName}{' '}
-                        <span className="muted text-xs">{r.studentCode}</span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        {r.status === null && <Badge>not attempted</Badge>}
-                        {r.status === 'IN_PROGRESS' && <Badge color="blue">in progress</Badge>}
-                        {r.status === 'SUBMITTED' && e.status === 'PUBLISHED' && (
-                          <Button variant="secondary" onClick={() => setGrading(r.attemptId)}>
-                            Mark answers
-                          </Button>
+              <ul className="-mx-2 space-y-0.5">
+                {[...results.data.rows]
+                  .sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9))
+                  .map((r) => {
+                    const max = Number(e.maxMarks);
+                    const pct = r.score !== null && max ? (r.score / max) * 100 : 0;
+                    const pass =
+                      e.passMarks != null && r.score !== null
+                        ? r.score >= Number(e.passMarks)
+                        : null;
+                    return (
+                      <li
+                        key={r.studentId}
+                        className="rounded-xl px-2 py-2.5 hover:bg-[var(--surface-2)]"
+                      >
+                        <div className="flex items-center gap-3">
+                          <RankBadge rank={r.score !== null ? r.rank : null} />
+                          <div className="min-w-0 flex-1">
+                            <Person
+                              name={`${r.firstName} ${r.lastName}`}
+                              sub={r.studentCode}
+                              size="sm"
+                            />
+                          </div>
+                          {r.score !== null ? (
+                            <div className="flex w-40 shrink-0 items-center gap-3 sm:w-56">
+                              <ProgressBar
+                                value={pct}
+                                className="hidden flex-1 sm:block"
+                                label="Score"
+                              />
+                              <span className="w-14 text-right text-sm font-semibold tabular-nums">
+                                {r.score}
+                                <span className="muted text-xs font-normal">/{max}</span>
+                              </span>
+                              {pass !== null && (
+                                <Badge color={pass ? 'green' : 'red'}>
+                                  {pass ? 'Pass' : 'Fail'}
+                                </Badge>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="flex shrink-0 items-center gap-2">
+                              {r.status === null && <Badge>Not attempted</Badge>}
+                              {r.status === 'IN_PROGRESS' && (
+                                <Badge color="blue">In progress</Badge>
+                              )}
+                              {r.status === 'SUBMITTED' && e.status === 'PUBLISHED' && (
+                                <Button variant="secondary" onClick={() => setGrading(r.attemptId)}>
+                                  Mark answers
+                                </Button>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        {grading && grading === r.attemptId && (
+                          <GradeAttempt
+                            examId={id}
+                            attemptId={grading}
+                            onClose={() => setGrading(null)}
+                          />
                         )}
-                        {r.score !== null && (
-                          <Badge color="green">
-                            {r.score} · #{r.rank}
-                          </Badge>
-                        )}
-                      </span>
-                    </div>
-                    {grading && grading === r.attemptId && (
-                      <GradeAttempt
-                        examId={id}
-                        attemptId={grading}
-                        onClose={() => setGrading(null)}
-                      />
-                    )}
-                  </li>
-                ))}
+                      </li>
+                    );
+                  })}
               </ul>
             )}
           </Card>

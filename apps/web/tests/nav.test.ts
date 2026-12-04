@@ -12,19 +12,31 @@ describe('role-based navigation', () => {
     expect(hrefs('STUDENT', 'student')).toEqual([
       '/dashboard',
       '/my/courses',
+      '/ai',
       '/my/timetable',
+      '/recordings',
       '/my/batches',
       '/my/assignments',
       '/my/exams',
       '/my/attendance',
       '/my/fees',
+      '/analytics',
       '/account',
     ]);
   });
   it('teachers see their teaching pages and no admin pages', () => {
     const nav = hrefs('TEACHER', 'teacher');
     expect(nav).toContain('/my/batches');
-    for (const p of ['/my/courses', '/attendance', '/assignments', '/exams', '/media'])
+    for (const p of [
+      '/my/courses',
+      '/attendance',
+      '/assignments',
+      '/exams',
+      '/media',
+      '/ai',
+      '/analytics',
+      '/recordings',
+    ])
       expect(nav).toContain(p);
     expect(nav).not.toContain('/my/exams');
     expect(nav).not.toContain('/students');

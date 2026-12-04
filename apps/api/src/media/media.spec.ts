@@ -25,9 +25,10 @@ describe('sniffBytes', () => {
 
 describe('renditions', () => {
   it('never upscales and always yields at least one rendition', () => {
-    expect(pickRenditions(1080).map((r) => r.height)).toEqual([360, 720, 1080]);
-    expect(pickRenditions(720).map((r) => r.height)).toEqual([360, 720]);
+    expect(pickRenditions(1080).map((r) => r.height)).toEqual([240, 360, 480, 720, 1080]);
+    expect(pickRenditions(720).map((r) => r.height)).toEqual([240, 360, 480, 720]);
     expect(pickRenditions(241).map((r) => r.height)).toEqual([240]);
+    expect(pickRenditions(200).map((r) => r.height)).toEqual([200]);
   });
 
   it('writes a master playlist with even widths', () => {

@@ -18,6 +18,7 @@ import {
   Table,
   Textarea,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { blank, useForm } from '@/components/form';
 import { useOptions } from '@/components/options';
 import { api, errorMessage, formatDateTime } from '@/lib/api';
@@ -47,10 +48,14 @@ export default function ExamsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Teaching"
         title="Exams"
         description="Online tests are timed and auto-graded; offline exams record marks."
         actions={
-          <Button onClick={() => setCreating((c) => !c)}>{creating ? 'Close' : 'New exam'}</Button>
+          <Button onClick={() => setCreating((c) => !c)}>
+            <Icon name={creating ? 'close' : 'plus'} size={16} />
+            {creating ? 'Close' : 'New exam'}
+          </Button>
         }
       />
       {creating && (
@@ -136,23 +141,60 @@ export default function ExamsPage() {
       ) : list.error ? (
         <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.length ? (
-        <EmptyState title="No exams yet" />
+        <EmptyState
+          icon="clipboard"
+          title="No exams yet"
+          description="Create an online test with auto-graded questions, or an offline exam to record marks."
+        />
       ) : (
         <Table
           rows={list.data}
           rowKey={(r) => r.id}
           rowHref={(r) => `/exams/${r.id}`}
           columns={[
-            { header: 'Title', cell: (r) => r.title },
+            {
+              header: 'Exam',
+              cell: (r) => (
+                <span className="leading-tight">
+                  <span className="block">{r.title}</span>
+                  <span className="muted block text-xs font-normal">
+                    {r.subject?.name ?? 'General'} · {Number(r.maxMarks)} marks
+                    {r.durationMinutes ? ` · ${r.durationMinutes} min` : ''}
+                  </span>
+                </span>
+              ),
+            },
             { header: 'Batch', cell: (r) => r.batch.name },
             {
               header: 'Mode',
               cell: (r) => (
-                <Badge color={r.mode === 'ONLINE' ? 'blue' : 'gray'}>{r.mode.toLowerCase()}</Badge>
+                <Badge color={r.mode === 'ONLINE' ? 'blue' : 'gray'}>
+                  <Icon
+                    name={r.mode === 'ONLINE' ? 'monitor' : 'fileText'}
+                    size={12}
+                    className="mr-1"
+                  />
+                  {r.mode.toLowerCase()}
+                </Badge>
               ),
             },
-            { header: 'Window', cell: (r) => formatDateTime(r.startsAt) },
-            { header: 'Marks', cell: (r) => Number(r.maxMarks) },
+            {
+              header: 'Window',
+              cell: (r) => (
+                <span className="leading-tight">
+                  <span className="block">{formatDateTime(r.startsAt)}</span>
+                  <span className="muted block text-xs">
+                    to{' '}
+                    {formatDateTime(r.endsAt, {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </span>
+              ),
+            },
             { header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
           ]}
         />

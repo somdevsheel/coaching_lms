@@ -12,11 +12,15 @@ import {
   Input,
   Loading,
   PageHeader,
+  FilterSelect,
   Select,
   StatusBadge,
   Table,
   Textarea,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
+import { relativeTime } from '@/lib/time';
 import { blank, useForm } from '@/components/form';
 import { useOptions } from '@/components/options';
 import { api, errorMessage, formatDateTime } from '@/lib/api';
@@ -45,10 +49,12 @@ export default function AssignmentsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Teaching"
         title="Assignments"
         description="Create homework for your batches and grade submissions."
         actions={
           <Button onClick={() => setCreating((c) => !c)}>
+            <Icon name={creating ? 'close' : 'plus'} size={16} />
             {creating ? 'Close' : 'New assignment'}
           </Button>
         }
@@ -118,31 +124,81 @@ export default function AssignmentsPage() {
           </form>
         </Card>
       )}
-      <div className="mb-4 max-w-sm">
-        <Select
+      <Toolbar
+        end={
+          list.data ? (
+            <span className="muted text-sm">
+              {list.data.length} {list.data.length === 1 ? 'assignment' : 'assignments'}
+            </span>
+          ) : null
+        }
+      >
+        <FilterSelect
           label="Batch"
+          className="w-60"
           placeholder="All my batches"
           options={batches.data ?? []}
           value={batchId}
           onChange={(e) => setBatchId(e.target.value)}
         />
-      </div>
+      </Toolbar>
       {list.isLoading ? (
         <Loading />
       ) : list.error ? (
         <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.length ? (
-        <EmptyState title="No assignments yet" />
+        <EmptyState
+          icon="pencil"
+          title="No assignments yet"
+          description="Create homework for a batch; students are notified when you publish it."
+        />
       ) : (
         <Table
           rows={list.data}
           rowKey={(r) => r.id}
           rowHref={(r) => `/assignments/${r.id}`}
           columns={[
-            { header: 'Title', cell: (r) => r.title },
+            {
+              header: 'Assignment',
+              cell: (r) => (
+                <span className="leading-tight">
+                  <span className="block">{r.title}</span>
+                  <span className="muted block text-xs font-normal">
+                    {r.subject?.name ?? 'General'} · {r.maxMarks} marks
+                  </span>
+                </span>
+              ),
+            },
             { header: 'Batch', cell: (r) => r.batch.name },
-            { header: 'Due', cell: (r) => formatDateTime(r.dueAt) },
-            { header: 'Submissions', cell: (r) => r._count?.submissions ?? 0 },
+            {
+              header: 'Due',
+              cell: (r) => {
+                const past = new Date(r.dueAt).getTime() < Date.now();
+                return (
+                  <span className="leading-tight">
+                    <span className="block">{formatDateTime(r.dueAt)}</span>
+                    <span
+                      className={`block text-xs ${past ? 'muted' : 'text-amber-700 dark:text-amber-400'}`}
+                    >
+                      {past
+                        ? r.allowLate
+                          ? 'Past due · late allowed'
+                          : 'Past due'
+                        : `Due ${relativeTime(r.dueAt)}`}
+                    </span>
+                  </span>
+                );
+              },
+            },
+            {
+              header: 'Submissions',
+              cell: (r) => (
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <Icon name="inbox" size={14} className="muted" />
+                  {r._count?.submissions ?? 0}
+                </span>
+              ),
+            },
             { header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
           ]}
         />

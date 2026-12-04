@@ -5,6 +5,7 @@ import { AppConfig } from '../config/app-config.service';
 import { ExamsService } from '../learning/exams';
 import { FeesService } from '../fees/fees.service';
 import { MediaService } from '../media/media.service';
+import { RecordingsService } from '../live/recordings';
 import { QUEUE_CONNECTION } from '../notifications/notifications.module';
 
 /** Recurring maintenance jobs. BullMQ job schedulers are idempotent across restarts and replicas. */
@@ -13,6 +14,8 @@ const SCHEDULES = [
   { name: 'exams.finalize-expired', repeat: { every: 60_000 } },
   // Student uploads that were never attached to a submission.
   { name: 'media.cleanup-orphans', repeat: { pattern: '0 15 * * * *' } },
+  // Live-class recordings whose end event was missed.
+  { name: 'recordings.sweep', repeat: { every: 5 * 60_000 } },
   // Fee reminders at 09:00 institute time.
   { name: 'fees.reminders', repeat: { pattern: '0 0 9 * * *', tz: 'Asia/Kolkata' } },
 ] as const;
@@ -29,6 +32,7 @@ export class MaintenanceScheduler implements OnModuleInit, OnModuleDestroy {
     private readonly exams: ExamsService,
     private readonly fees: FeesService,
     private readonly media: MediaService,
+    private readonly recordings: RecordingsService,
     @Inject(QUEUE_CONNECTION) private readonly baseConnection: Redis,
   ) {}
 
@@ -39,6 +43,8 @@ export class MaintenanceScheduler implements OnModuleInit, OnModuleDestroy {
         return this.exams.finalizeExpired();
       case 'media.cleanup-orphans':
         return this.media.cleanupOrphans();
+      case 'recordings.sweep':
+        return this.recordings.sweep();
       case 'fees.reminders':
         return this.fees.sendReminders();
       default:

@@ -8,14 +8,17 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  Input,
+  FilterSelect,
   Loading,
   PageHeader,
   Pagination,
-  Select,
+  Person,
+  SearchField,
   StatusBadge,
   Table,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { errorMessage, formatDate } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fullName, useList } from '@/lib/hooks';
@@ -43,32 +46,49 @@ function Students() {
   return (
     <>
       <PageHeader
+        eyebrow="Academics"
         title="Students"
         description="Admissions and student records."
         actions={
           <>
             {can(user, PERMISSIONS.STUDENTS_IMPORT) && (
               <Link href="/students/import">
-                <Button variant="secondary">Import CSV</Button>
+                <Button variant="secondary">
+                  <Icon name="download" size={16} className="rotate-180" />
+                  Import CSV
+                </Button>
               </Link>
             )}
             {can(user, PERMISSIONS.STUDENTS_CREATE) && (
               <Link href="/students/new">
-                <Button>New admission</Button>
+                <Button>
+                  <Icon name="plus" size={16} />
+                  New admission
+                </Button>
               </Link>
             )}
           </>
         }
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
-        <Input
-          label="Search"
-          placeholder="Name, student ID, email or phone"
+      <Toolbar
+        end={
+          list.data ? (
+            <span className="muted text-sm">
+              {list.data.total} {list.data.total === 1 ? 'student' : 'students'}
+            </span>
+          ) : null
+        }
+      >
+        <SearchField
+          label="Search students"
+          className="w-full sm:w-80"
+          placeholder="Search name, ID, email or phone"
           value={list.search}
           onChange={(e) => list.setSearch(e.target.value)}
         />
-        <Select
+        <FilterSelect
           label="Status"
+          className="w-44"
           value={status}
           placeholder="All statuses"
           onChange={(e) => {
@@ -77,16 +97,17 @@ function Students() {
           }}
           options={STUDENT_STATUSES.map((s) => ({
             value: s,
-            label: s.replace(/_/g, ' ').toLowerCase(),
+            label: s.charAt(0) + s.slice(1).replace(/_/g, ' ').toLowerCase(),
           }))}
         />
-      </div>
+      </Toolbar>
       {list.isLoading ? (
         <Loading />
       ) : list.error ? (
         <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.items.length ? (
         <EmptyState
+          icon="graduation"
           title="No students found"
           description={
             list.search || status
@@ -101,15 +122,36 @@ function Students() {
             rowKey={(r) => r.id}
             rowHref={(r) => `/students/${r.id}`}
             columns={[
-              { header: 'Name', cell: (r) => fullName(r.user.profile) },
               {
-                header: 'Student ID',
-                cell: (r) => <span className="font-mono text-xs">{r.studentCode}</span>,
+                header: 'Student',
+                cell: (r) => <Person name={fullName(r.user.profile)} sub={r.studentCode} />,
               },
-              { header: 'Contact', cell: (r) => r.user.email ?? r.user.phone ?? '—' },
+              {
+                header: 'Contact',
+                cell: (r) => (
+                  <span className="leading-tight">
+                    <span className="block">{r.user.email ?? '—'}</span>
+                    {r.user.phone && <span className="muted block text-xs">{r.user.phone}</span>}
+                  </span>
+                ),
+              },
               {
                 header: 'Batches',
-                cell: (r) => r.batches.map((b) => b.batch.name).join(', ') || '—',
+                cell: (r) =>
+                  r.batches.length ? (
+                    <span className="flex flex-wrap gap-1">
+                      {r.batches.map((b) => (
+                        <span
+                          key={b.batch.id}
+                          className="surface-2 border-theme rounded-md border px-1.5 py-0.5 text-xs"
+                        >
+                          {b.batch.name}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="muted">Not placed</span>
+                  ),
               },
               { header: 'Admitted', cell: (r) => formatDate(r.admissionDate) },
               { header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },

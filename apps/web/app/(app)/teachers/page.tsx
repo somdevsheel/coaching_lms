@@ -14,9 +14,13 @@ import {
   Notice,
   PageHeader,
   Pagination,
+  Person,
+  SearchField,
   StatusBadge,
   Table,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { blank, useForm } from '@/components/form';
 import { useOptions } from '@/components/options';
 import { api, errorMessage } from '@/lib/api';
@@ -139,10 +143,13 @@ export default function TeachersPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Academics"
         title="Teachers"
+        description="Faculty, the subjects they teach and their batches."
         actions={
           can(user, PERMISSIONS.TEACHERS_CREATE) && (
             <Button onClick={() => setShowForm(!showForm)}>
+              <Icon name={showForm ? 'close' : 'plus'} size={16} />
               {showForm ? 'Close' : 'Add teacher'}
             </Button>
           )
@@ -164,35 +171,70 @@ export default function TeachersPage() {
           />
         </div>
       )}
-      <div className="mb-4 max-w-md">
-        <Input
-          label="Search"
-          placeholder="Name, employee code or email"
+      <Toolbar
+        end={
+          list.data ? (
+            <span className="muted text-sm">
+              {list.data.total} {list.data.total === 1 ? 'teacher' : 'teachers'}
+            </span>
+          ) : null
+        }
+      >
+        <SearchField
+          label="Search teachers"
+          className="w-full sm:w-80"
+          placeholder="Search name, employee code or email"
           value={list.search}
           onChange={(e) => list.setSearch(e.target.value)}
         />
-      </div>
+      </Toolbar>
       {list.isLoading ? (
         <Loading />
       ) : list.error ? (
         <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.items.length ? (
-        <EmptyState title="No teachers yet" />
+        <EmptyState icon="presentation" title="No teachers found" />
       ) : (
         <>
           <Table
             rows={list.data.items}
             rowKey={(r) => r.id}
             columns={[
-              { header: 'Name', cell: (r) => fullName(r.user.profile) },
               {
-                header: 'Code',
-                cell: (r) => <span className="font-mono text-xs">{r.employeeCode}</span>,
+                header: 'Teacher',
+                cell: (r) => (
+                  <Person
+                    name={fullName(r.user.profile)}
+                    sub={`${r.employeeCode}${r.experienceYears != null ? ` · ${r.experienceYears} yrs exp.` : ''}`}
+                  />
+                ),
               },
-              { header: 'Contact', cell: (r) => r.user.email ?? r.user.phone },
+              {
+                header: 'Contact',
+                cell: (r) => (
+                  <span className="leading-tight">
+                    <span className="block">{r.user.email ?? '—'}</span>
+                    {r.user.phone && <span className="muted block text-xs">{r.user.phone}</span>}
+                  </span>
+                ),
+              },
               {
                 header: 'Subjects',
-                cell: (r) => r.subjects.map((s) => s.subject.name).join(', ') || '—',
+                cell: (r) =>
+                  r.subjects.length ? (
+                    <span className="flex flex-wrap gap-1">
+                      {r.subjects.map((x) => (
+                        <span
+                          key={x.subject.name}
+                          className="surface-2 border-theme rounded-md border px-1.5 py-0.5 text-xs"
+                        >
+                          {x.subject.name}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    '—'
+                  ),
               },
               { header: 'Batches', cell: (r) => r._count.batches },
               {

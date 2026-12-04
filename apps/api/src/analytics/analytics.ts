@@ -1,20 +1,9 @@
-import {
-  Controller,
-  Get,
-  Header,
-  Injectable,
-  Param,
-  ParseUUIDPipe,
-} from '@nestjs/common';
+import { Controller, Get, Header, Injectable, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { PERMISSIONS } from '@cip/shared-types';
 import { analyticsRangeSchema } from '@cip/validation';
-import {
-  AuthenticatedUser,
-  CurrentUser,
-  RequirePermissions,
-} from '../common/auth/decorators';
+import { AuthenticatedUser, CurrentUser, RequirePermissions } from '../common/auth/decorators';
 import { ScopeService } from '../common/auth/scope.service';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ApiZodQuery, ZQuery } from '../common/zod/zod';
@@ -154,7 +143,9 @@ export class AnalyticsService {
                  sum(p.amount_paise - p.refunded_paise) AS collected, count(*) AS payments
           FROM payments p WHERE p.paid_at >= ${sixMonths}
           GROUP BY 1 ORDER BY 1`),
-        this.prisma.$queryRaw<{ outstanding: bigint | null; overdue: bigint | null; overdue_count: bigint }[]>(Prisma.sql`
+        this.prisma.$queryRaw<
+          { outstanding: bigint | null; overdue: bigint | null; overdue_count: bigint }[]
+        >(Prisma.sql`
           SELECT sum(total_paise - paid_paise) AS outstanding,
                  sum(total_paise - paid_paise) FILTER (WHERE due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,
                  count(*) FILTER (WHERE due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue_count
@@ -165,7 +156,12 @@ export class AnalyticsService {
     const marked = attendance.reduce((s, d) => s + d.marked, 0);
     return {
       days,
-      counts: { activeStudents: students, activeTeachers: teachers, activeBatches: batches, publishedCourses: courses },
+      counts: {
+        activeStudents: students,
+        activeTeachers: teachers,
+        activeBatches: batches,
+        publishedCourses: courses,
+      },
       attendance: { rate: pct(present, marked), marked, daily: attendance },
       fees: {
         monthly: feeMonths.map((m) => ({
@@ -219,7 +215,15 @@ export class AnalyticsService {
         GROUP BY 1`),
       // Only results the institute has published to the student.
       this.prisma.$queryRaw<
-        { id: string; title: string; batch: string; ends_at: Date; score: string; max_marks: string; pass_marks: string | null }[]
+        {
+          id: string;
+          title: string;
+          batch: string;
+          ends_at: Date;
+          score: string;
+          max_marks: string;
+          pass_marks: string | null;
+        }[]
       >(Prisma.sql`
         SELECT e.id, e.title, b.name AS batch, e.ends_at, ea.score::text AS score,
                e.max_marks::text AS max_marks, e.pass_marks::text AS pass_marks
@@ -227,7 +231,9 @@ export class AnalyticsService {
         WHERE ea.student_id = ${studentId}::uuid AND e.status = 'RESULTS_PUBLISHED'
           AND ea.score IS NOT NULL AND e.ends_at >= ${since}
         ORDER BY e.ends_at`),
-      this.prisma.$queryRaw<{ due: bigint; submitted: bigint; late: bigint; graded_pct: number | null }[]>(Prisma.sql`
+      this.prisma.$queryRaw<
+        { due: bigint; submitted: bigint; late: bigint; graded_pct: number | null }[]
+      >(Prisma.sql`
         SELECT count(*) AS due, count(s.id) AS submitted, count(*) FILTER (WHERE s.late) AS late,
                avg(s.marks / NULLIF(a.max_marks, 0)) * 100 AS graded_pct
         FROM assignments a
@@ -235,7 +241,9 @@ export class AnalyticsService {
           AND bs.joined_at <= a.due_at AND (bs.left_at IS NULL OR bs.left_at > a.due_at)
         LEFT JOIN assignment_submissions s ON s.assignment_id = a.id AND s.student_id = bs.student_id
         WHERE a.status <> 'DRAFT' AND a.due_at >= ${since} AND a.due_at <= now()`),
-      this.prisma.$queryRaw<{ id: string; title: string; lessons: bigint; completed: bigint }[]>(Prisma.sql`
+      this.prisma.$queryRaw<
+        { id: string; title: string; lessons: bigint; completed: bigint }[]
+      >(Prisma.sql`
         WITH mine AS (
           SELECT course_id FROM student_enrollments WHERE student_id = ${studentId}::uuid AND status = 'ACTIVE'
           UNION
@@ -302,8 +310,28 @@ export class AnalyticsService {
   async batchesCsv({ days }: Range): Promise<string> {
     const rows = (await this.batchRows(this.since(days), null)).map((r) => this.mapBatch(r));
     return toCsv(
-      ['Batch code', 'Batch', 'Course', 'Students', 'Attendance %', 'Attendance marks', 'Exam average %', 'Submission %', 'Ungraded submissions'],
-      rows.map((r) => [r.code, r.name, r.course, r.students, r.attendanceRate, r.attendanceMarked, r.examAveragePct, r.submissionRate, r.ungradedSubmissions]),
+      [
+        'Batch code',
+        'Batch',
+        'Course',
+        'Students',
+        'Attendance %',
+        'Attendance marks',
+        'Exam average %',
+        'Submission %',
+        'Ungraded submissions',
+      ],
+      rows.map((r) => [
+        r.code,
+        r.name,
+        r.course,
+        r.students,
+        r.attendanceRate,
+        r.attendanceMarked,
+        r.examAveragePct,
+        r.submissionRate,
+        r.ungradedSubmissions,
+      ]),
     );
   }
 
@@ -330,12 +358,26 @@ export class AnalyticsService {
     });
     const rupees = (p: number) => (p / 100).toFixed(2);
     return toCsv(
-      ['Receipt', 'Paid at', 'Student code', 'Student', 'Invoice', 'Invoice title', 'Method', 'Status', 'Amount (INR)', 'Refunded (INR)', 'Reference'],
+      [
+        'Receipt',
+        'Paid at',
+        'Student code',
+        'Student',
+        'Invoice',
+        'Invoice title',
+        'Method',
+        'Status',
+        'Amount (INR)',
+        'Refunded (INR)',
+        'Reference',
+      ],
       rows.map((p) => [
         p.receiptNo,
         p.paidAt.toISOString(),
         p.student.studentCode,
-        [p.student.user.profile?.firstName, p.student.user.profile?.lastName].filter(Boolean).join(' '),
+        [p.student.user.profile?.firstName, p.student.user.profile?.lastName]
+          .filter(Boolean)
+          .join(' '),
         p.invoice.invoiceNo,
         p.invoice.title,
         p.method,
@@ -356,7 +398,9 @@ export class AnalyticsService {
       orderBy: [{ exam: { endsAt: 'asc' } }, { student: { studentCode: 'asc' } }],
       select: {
         score: true,
-        exam: { select: { title: true, endsAt: true, maxMarks: true, batch: { select: { name: true } } } },
+        exam: {
+          select: { title: true, endsAt: true, maxMarks: true, batch: { select: { name: true } } },
+        },
         student: {
           select: {
             studentCode: true,
@@ -372,7 +416,9 @@ export class AnalyticsService {
         r.exam.batch.name,
         r.exam.endsAt.toISOString().slice(0, 10),
         r.student.studentCode,
-        [r.student.user.profile?.firstName, r.student.user.profile?.lastName].filter(Boolean).join(' '),
+        [r.student.user.profile?.firstName, r.student.user.profile?.lastName]
+          .filter(Boolean)
+          .join(' '),
         Number(r.score),
         Number(r.exam.maxMarks),
         pct(Number(r.score), Number(r.exam.maxMarks)),

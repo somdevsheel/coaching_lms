@@ -51,6 +51,7 @@ const securityHeaders = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   // Lint runs as its own CI step (`pnpm lint`) with the repo's flat config.
   eslint: { ignoreDuringBuilds: true },
   reactStrictMode: true,

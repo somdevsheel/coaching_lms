@@ -16,7 +16,12 @@ import {
   Select,
   StatusBadge,
   Table,
+  FilterSelect,
+  ProgressBar,
+  SearchField,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { blank, useForm } from '@/components/form';
 import { useOptions } from '@/components/options';
 import { api, errorMessage, formatDate } from '@/lib/api';
@@ -121,11 +126,15 @@ export default function BatchesPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Academics"
         title="Batches"
         description="Academic groups of students within a course."
         actions={
           can(user, PERMISSIONS.BATCHES_CREATE) && (
-            <Button onClick={() => setOpen(!open)}>{open ? 'Close' : 'New batch'}</Button>
+            <Button onClick={() => setOpen(!open)}>
+              <Icon name={open ? 'close' : 'plus'} size={16} />
+              {open ? 'Close' : 'New batch'}
+            </Button>
           )
         }
       />
@@ -137,29 +146,43 @@ export default function BatchesPage() {
           }}
         />
       )}
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_200px]">
-        <Input
-          label="Search"
+      <Toolbar
+        end={
+          list.data ? (
+            <span className="muted text-sm">
+              {list.data.total} {list.data.total === 1 ? 'batch' : 'batches'}
+            </span>
+          ) : null
+        }
+      >
+        <SearchField
+          label="Search batches"
+          className="w-full sm:w-80"
+          placeholder="Search name or code"
           value={list.search}
           onChange={(e) => list.setSearch(e.target.value)}
         />
-        <Select
+        <FilterSelect
           label="Status"
-          placeholder="All"
+          className="w-40"
+          placeholder="All statuses"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             list.setPage(1);
           }}
-          options={BATCH_STATUSES.map((s) => ({ value: s, label: s.toLowerCase() }))}
+          options={BATCH_STATUSES.map((s) => ({
+            value: s,
+            label: s.charAt(0) + s.slice(1).toLowerCase(),
+          }))}
         />
-      </div>
+      </Toolbar>
       {list.isLoading ? (
         <Loading />
       ) : list.error ? (
-        <ErrorState message={errorMessage(list.error)} />
+        <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.items.length ? (
-        <EmptyState title="No batches found" />
+        <EmptyState icon="layers" title="No batches found" />
       ) : (
         <>
           <Table
@@ -167,12 +190,37 @@ export default function BatchesPage() {
             rowKey={(r) => r.id}
             rowHref={(r) => `/batches/${r.id}`}
             columns={[
-              { header: 'Batch', cell: (r) => r.name },
-              { header: 'Code', cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
+              {
+                header: 'Batch',
+                cell: (r) => (
+                  <span className="leading-tight">
+                    <span className="block">{r.name}</span>
+                    <span className="muted block font-mono text-xs font-normal">{r.code}</span>
+                  </span>
+                ),
+              },
               { header: 'Course', cell: (r) => r.course.title },
               {
-                header: 'Students',
-                cell: (r) => `${r._count.students}${r.capacity ? ` / ${r.capacity}` : ''}`,
+                header: 'Seats',
+                cell: (r) => {
+                  const pct = r.capacity ? (r._count.students / r.capacity) * 100 : 0;
+                  return (
+                    <span className="block w-28">
+                      <span className="text-sm tabular-nums">
+                        {r._count.students}
+                        <span className="muted">{r.capacity ? ` / ${r.capacity}` : ''}</span>
+                      </span>
+                      {r.capacity ? (
+                        <ProgressBar
+                          value={pct}
+                          tone={pct >= 100 ? 'red' : pct >= 85 ? 'amber' : 'blue'}
+                          className="mt-1"
+                          label="Seats filled"
+                        />
+                      ) : null}
+                    </span>
+                  );
+                },
               },
               {
                 header: 'Dates',

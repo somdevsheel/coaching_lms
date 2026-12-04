@@ -16,17 +16,8 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AiFeature, Prisma } from '@prisma/client';
 import { PERMISSIONS } from '@cip/shared-types';
-import {
-  aiAskSchema,
-  aiAssistSchema,
-  type AiAskInput,
-  type AiAssistInput,
-} from '@cip/validation';
-import {
-  AuthenticatedUser,
-  CurrentUser,
-  RequirePermissions,
-} from '../common/auth/decorators';
+import { aiAskSchema, aiAssistSchema, type AiAskInput, type AiAssistInput } from '@cip/validation';
+import { AuthenticatedUser, CurrentUser, RequirePermissions } from '../common/auth/decorators';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AppConfig } from '../config/app-config.service';
 import { ContentService, type Access } from '../media/content';
@@ -97,7 +88,8 @@ export class AiService {
 
   /** Soft caps checked before each call (concurrent requests can overshoot by a request or two). */
   private async checkLimits(userId: string): Promise<void> {
-    if (!this.llm.enabled) throw new ServiceUnavailableException('The AI assistant is not configured');
+    if (!this.llm.enabled)
+      throw new ServiceUnavailableException('The AI assistant is not configured');
     if ((await this.remainingToday(userId)) <= 0)
       throw new HttpException(
         "You have reached today's AI assistant limit. It resets at midnight.",
@@ -168,7 +160,11 @@ export class AiService {
   }
 
   private sourcesBlock(hits: Hit[]): { block: string; citations: Citation[] } {
-    const citations = hits.map((h, i) => ({ n: i + 1, lessonId: h.lesson_id, title: h.source_title }));
+    const citations = hits.map((h, i) => ({
+      n: i + 1,
+      lessonId: h.lesson_id,
+      title: h.source_title,
+    }));
     const escape = (s: string) => s.replace(/<\/?source\b[^>]*>/gi, '');
     const block = hits.length
       ? hits
@@ -194,7 +190,8 @@ export class AiService {
           where: { id: input.conversationId, userId: user.id, courseId: input.courseId },
         })
       : null;
-    if (input.conversationId && !conversation) throw new NotFoundException('Conversation not found');
+    if (input.conversationId && !conversation)
+      throw new NotFoundException('Conversation not found');
     await this.checkLimits(user.id);
 
     const history: LlmTurn[] = conversation
@@ -294,7 +291,9 @@ export class AiService {
   }
 
   async deleteConversation(user: AuthenticatedUser, id: string): Promise<void> {
-    const { count } = await this.prisma.aiConversation.deleteMany({ where: { id, userId: user.id } });
+    const { count } = await this.prisma.aiConversation.deleteMany({
+      where: { id, userId: user.id },
+    });
     if (!count) throw new NotFoundException('Conversation not found');
   }
 

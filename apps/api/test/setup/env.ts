@@ -24,3 +24,23 @@ process.env.UPLOAD_TMP_DIR = `${scratch}/tmp`;
 process.env.UPLOAD_MAX_DOCUMENT_MB = '1';
 process.env.PUSH_ENABLED = 'false';
 process.env.AI_DAILY_REQUESTS_PER_USER = '4';
+process.env.METRICS_TOKEN = 'test-metrics-token-0123456789';
+// Prisma loads apps/api/.env into the environment; blank out every external integration so a
+// developer's real credentials never reach the tests (each suite opts in with fakes).
+for (const key of [
+  'LIVEKIT_URL',
+  'LIVEKIT_API_KEY',
+  'LIVEKIT_API_SECRET',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_BASE_URL',
+  'RAZORPAY_KEY_ID',
+  'RAZORPAY_KEY_SECRET',
+  'RAZORPAY_WEBHOOK_SECRET',
+  'S3_BUCKET',
+  'S3_ENDPOINT',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'EXPO_ACCESS_TOKEN',
+  'SMTP_HOST',
+])
+  process.env[key] = '';

@@ -51,7 +51,11 @@ async function fakeAnthropic() {
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
-      const captured: Captured = { path: req.url ?? '', headers: req.headers, body: JSON.parse(raw) };
+      const captured: Captured = {
+        path: req.url ?? '',
+        headers: req.headers,
+        body: JSON.parse(raw),
+      };
       requests.push(captured);
       const last = captured.body.messages.at(-1)!.content;
       const body = reply?.(captured) ?? {
@@ -242,7 +246,9 @@ describe('AI assistant (e2e)', () => {
       question: 'What is chlorophyll?',
     });
     const id = mine.body.conversationId as string;
-    expect((await api('get', `/ai/conversations/${id}`, other.students[0]!.token)).status).toBe(404);
+    expect((await api('get', `/ai/conversations/${id}`, other.students[0]!.token)).status).toBe(
+      404,
+    );
     // Someone else's conversation id cannot be continued either.
     expect(
       (

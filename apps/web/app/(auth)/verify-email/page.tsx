@@ -52,7 +52,7 @@ function Verify() {
     );
   return (
     <form className="space-y-4" onSubmit={verifyOtp}>
-      <h1 className="text-xl font-semibold">Verify your account</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Verify your account</h1>
       {error && <ErrorState message={error} />}
       {!token && (
         <>

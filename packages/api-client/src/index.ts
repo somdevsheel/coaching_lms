@@ -147,7 +147,8 @@ export class ApiClient {
 
   get = <T>(path: string, query?: Query) => this.request<T>('GET', path, { query });
   /** Authenticated file download (e.g. CSV reports). */
-  download = (path: string, query?: Query) => this.request<Blob>('GET', path, { query, blob: true });
+  download = (path: string, query?: Query) =>
+    this.request<Blob>('GET', path, { query, blob: true });
   post = <T>(path: string, body?: unknown) => this.request<T>('POST', path, { body: body ?? {} });
   patch = <T>(path: string, body?: unknown) => this.request<T>('PATCH', path, { body: body ?? {} });
   put = <T>(path: string, body?: unknown) => this.request<T>('PUT', path, { body: body ?? {} });

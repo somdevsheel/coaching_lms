@@ -12,7 +12,8 @@ describe('chunkText', () => {
     const chunks = chunkText(text);
     expect(chunks.length).toBeGreaterThan(3);
     for (const c of chunks) expect(c.length).toBeLessThanOrEqual(1200 + 150 + 400);
-    for (let i = 0; i < 20; i++) expect(chunks.some((c) => c.includes(`Paragraph ${i}.`))).toBe(true);
+    for (let i = 0; i < 20; i++)
+      expect(chunks.some((c) => c.includes(`Paragraph ${i}.`))).toBe(true);
   });
 
   it('breaks a single huge paragraph on sentences', () => {

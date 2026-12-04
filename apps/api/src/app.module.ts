@@ -52,14 +52,25 @@ import { StudentDocumentsController, StudentDocumentsService } from './students/
 import { MaintenanceScheduler } from './jobs/scheduler';
 import { Inbox, NotificationsController, NotificationsGateway } from './notifications/inbox';
 import { LiveClassesService, LiveController, LiveKitService } from './live/live';
+import { RecordingsController, RecordingsService } from './live/recordings';
 import { AiController, AiService } from './ai/ai';
 import { AnalyticsController, AnalyticsService } from './analytics/analytics';
+import { MetricsController } from './metrics/metrics';
 import { AiIndexer } from './ai/indexer';
 import { AnthropicProvider, LlmProvider } from './ai/llm';
 
 @Global()
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true, validate: validateEnv, cache: true })],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      cache: true,
+      // Tests configure everything in test/setup/env.ts; a developer's .env (real LiveKit,
+      // Anthropic or Razorpay keys) must not leak into them.
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
+    }),
+  ],
   providers: [AppConfig],
   exports: [AppConfig],
 })
@@ -144,8 +155,10 @@ const REDACT_PATHS = [
     StudentDocumentsController,
     NotificationsController,
     LiveController,
+    RecordingsController,
     AiController,
     AnalyticsController,
+    MetricsController,
   ],
   providers: [
     AccessResolver,
@@ -168,6 +181,7 @@ const REDACT_PATHS = [
     NotificationsGateway,
     LiveKitService,
     LiveClassesService,
+    RecordingsService,
     AiIndexer,
     { provide: LlmProvider, useClass: AnthropicProvider },
     AiService,

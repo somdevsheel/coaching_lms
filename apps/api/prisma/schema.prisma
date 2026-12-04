@@ -802,6 +802,7 @@ model ClassSession {
   recurringSchedule  RecurringSchedule?  @relation(fields: [recurringScheduleId], references: [id], onDelete: SetNull)
   attendance         AttendanceRecord[]
   liveParticipations LiveParticipation[]
+  recordings         ClassRecording[]
 
   @@index([teacherId, startsAt])
   @@index([classroomId, startsAt])
@@ -1254,6 +1255,7 @@ model MediaAsset {
 
   lessons     Lesson[]
   attachments SubmissionAttachment[]
+  recordings  ClassRecording[]
 
   @@index([uploadedById, createdAt])
   @@index([status])
@@ -1455,4 +1457,38 @@ model AiUsage {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("ai_usage")
+}
+
+enum RecordingStatus {
+  /// LiveKit is recording the room.
+  RECORDING
+  /// Recording finished; the file is being converted for streaming.
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// A live class recorded by LiveKit Egress into the institute's S3-compatible storage.
+model ClassRecording {
+  id             String          @id @default(uuid()) @db.Uuid
+  classSessionId String          @map("class_session_id") @db.Uuid
+  egressId       String          @unique @map("egress_id") @db.VarChar(100)
+  status         RecordingStatus @default(RECORDING)
+  /// Storage key LiveKit uploads the MP4 to.
+  storageKey     String          @unique @map("storage_key") @db.VarChar(400)
+  mediaAssetId   String?         @unique @map("media_asset_id") @db.Uuid
+  startedAt      DateTime        @default(now()) @map("started_at")
+  endedAt        DateTime?       @map("ended_at")
+  durationSec    Int?            @map("duration_sec")
+  error          String?         @db.VarChar(500)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  deletedAt      DateTime?       @map("deleted_at")
+
+  classSession ClassSession @relation(fields: [classSessionId], references: [id], onDelete: Cascade)
+  mediaAsset   MediaAsset?  @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+
+  @@index([classSessionId])
+  @@index([status])
+  @@map("class_recordings")
 }

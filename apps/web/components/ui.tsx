@@ -9,6 +9,8 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 import { useId } from 'react';
+import { useRouter } from 'next/navigation';
+import { Icon, type IconName } from './icons';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -23,9 +25,10 @@ export function Button({
   loading?: boolean;
 }) {
   const styles = {
-    primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/50',
-    secondary: 'surface border hover:bg-black/5 dark:hover:bg-white/5',
-    danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/50',
+    primary:
+      'bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 active:bg-brand-800',
+    secondary: 'surface border shadow-card hover:bg-[var(--surface-2)]',
+    danger: 'bg-red-600 text-white shadow-sm hover:bg-red-700',
     ghost: 'hover:bg-black/5 dark:hover:bg-white/5',
   }[variant];
   return (
@@ -33,7 +36,7 @@ export function Button({
       {...props}
       disabled={props.disabled || loading}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55',
         styles,
         className,
       )}
@@ -73,7 +76,7 @@ export function Field({
 }
 
 const inputCls =
-  'surface w-full rounded-lg border px-3 py-2 text-sm shadow-xs placeholder:text-gray-400 aria-[invalid=true]:border-red-500';
+  'surface w-full rounded-lg border px-3 py-2 text-sm shadow-xs transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 aria-[invalid=true]:border-red-500 dark:hover:border-slate-600';
 
 export function Input({
   label,
@@ -149,20 +152,34 @@ export function Select({
 
 export function Card({
   title,
+  description,
+  icon,
   actions,
   children,
   className,
 }: {
   title?: ReactNode;
+  description?: ReactNode;
+  icon?: IconName;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cx('surface rounded-xl border p-5', className)}>
+    <section className={cx('surface shadow-card rounded-2xl border p-5 sm:p-6', className)}>
       {(title || actions) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            {icon && (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+                <Icon name={icon} size={18} />
+              </span>
+            )}
+            <div className="min-w-0">
+              {title && <h2 className="text-[15px] font-semibold leading-6">{title}</h2>}
+              {description && <p className="muted text-sm">{description}</p>}
+            </div>
+          </div>
           {actions}
         </div>
       )}
@@ -175,28 +192,38 @@ export function PageHeader({
   title,
   description,
   actions,
+  eyebrow,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
+  /** Small label above the title, e.g. a section name. */
+  eyebrow?: string;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="min-w-0">
+        {eyebrow && (
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[26px]">{title}</h1>
         {description && <p className="muted mt-1 text-sm">{description}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
 
 const badgeColors: Record<string, string> = {
-  green: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  amber: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  red: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  blue: 'bg-brand-100 text-brand-700 dark:bg-brand-700/30 dark:text-brand-100',
-  gray: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  green:
+    'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+  amber:
+    'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20',
+  red: 'bg-red-50 text-red-700 ring-red-600/15 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20',
+  blue: 'bg-brand-50 text-brand-700 ring-brand-600/15 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-400/20',
+  gray: 'bg-slate-50 text-slate-600 ring-slate-500/15 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/20',
 };
 
 const STATUS_COLOR: Record<string, keyof typeof badgeColors> = {
@@ -217,11 +244,41 @@ const STATUS_COLOR: Record<string, keyof typeof badgeColors> = {
   DEACTIVATED: 'red',
   ARCHIVED: 'gray',
   INACTIVE: 'gray',
+  RESULTS_PUBLISHED: 'blue',
+  CLOSED: 'gray',
+  ISSUED: 'blue',
+  PARTIALLY_PAID: 'amber',
+  PAID: 'green',
+  OVERDUE: 'red',
+  READY: 'green',
+  UPLOADED: 'amber',
+  PROCESSING: 'amber',
+  FAILED: 'red',
+  IN_PROGRESS: 'amber',
+  SUBMITTED: 'blue',
+  GRADED: 'green',
+  LATE: 'amber',
+  PRESENT: 'green',
+  ABSENT: 'red',
+  EXCUSED: 'gray',
+};
+
+const dotColors: Record<string, string> = {
+  green: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  red: 'bg-red-500',
+  blue: 'bg-brand-500',
+  gray: 'bg-slate-400',
 };
 
 export function StatusBadge({ status }: { status: string }) {
+  const color = STATUS_COLOR[status] ?? 'gray';
+  const text = status.replace(/_/g, ' ').toLowerCase();
   return (
-    <Badge color={STATUS_COLOR[status] ?? 'gray'}>{status.replace(/_/g, ' ').toLowerCase()}</Badge>
+    <Badge color={color}>
+      <span aria-hidden className={cx('mr-1.5 h-1.5 w-1.5 rounded-full', dotColors[color])} />
+      {text}
+    </Badge>
   );
 }
 
@@ -235,7 +292,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize',
+        'inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium capitalize ring-1 ring-inset',
         badgeColors[color],
       )}
     >
@@ -269,15 +326,20 @@ export function EmptyState({
   title,
   description,
   action,
+  icon = 'inbox',
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
+  icon?: IconName;
 }) {
   return (
-    <div className="border-theme rounded-xl border border-dashed px-6 py-12 text-center">
-      <p className="font-medium">{title}</p>
-      {description && <p className="muted mt-1 text-sm">{description}</p>}
+    <div className="surface-2 border-theme flex flex-col items-center rounded-xl border border-dashed px-6 py-10 text-center">
+      <span className="surface shadow-card muted mb-3 flex h-10 w-10 items-center justify-center rounded-full border">
+        <Icon name={icon} size={18} />
+      </span>
+      <p className="text-sm font-medium">{title}</p>
+      {description && <p className="muted mt-1 max-w-sm text-sm">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -341,17 +403,18 @@ export function Table<T>({
   rowKey: (r: T) => string;
   rowHref?: (r: T) => string;
 }) {
+  const router = useRouter();
   return (
-    <div className="border-theme overflow-x-auto rounded-xl border">
+    <div className="border-theme surface shadow-card overflow-x-auto rounded-xl border">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="surface border-theme border-b">
+        <thead className="surface-2 border-theme border-b">
           <tr>
             {columns.map((c) => (
               <th
                 key={c.header}
                 scope="col"
                 className={cx(
-                  'muted px-4 py-2.5 text-xs font-medium uppercase tracking-wide',
+                  'muted px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider',
                   c.className,
                 )}
               >
@@ -364,12 +427,28 @@ export function Table<T>({
           {rows.map((r) => (
             <tr
               key={rowKey(r)}
-              className="surface border-theme border-b last:border-0 hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+              className={cx(
+                'border-theme border-b transition-colors last:border-0 hover:bg-[var(--surface-2)]',
+                rowHref && 'cursor-pointer',
+              )}
+              onClick={
+                rowHref
+                  ? (e) => {
+                      // Let links, buttons and inputs inside the row do their own thing.
+                      if ((e.target as HTMLElement).closest('a,button,input,select,textarea,label'))
+                        return;
+                      router.push(rowHref(r));
+                    }
+                  : undefined
+              }
             >
               {columns.map((c, i) => (
                 <td key={c.header} className={cx('px-4 py-3', c.className)}>
                   {i === 0 && rowHref ? (
-                    <Link className="font-medium text-brand-600 hover:underline" href={rowHref(r)}>
+                    <Link
+                      className="font-medium text-[var(--text)] decoration-brand-400 underline-offset-4 hover:text-brand-600 hover:underline dark:hover:text-brand-300"
+                      href={rowHref(r)}
+                    >
                       {c.cell(r)}
                     </Link>
                   ) : (
@@ -416,18 +495,356 @@ export function Pagination({
   );
 }
 
-export function Stat({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
+const statTones = {
+  blue: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
+  green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
+  amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+  red: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300',
+  violet: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300',
+  slate: 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300',
+};
+
+export function Stat({
+  label,
+  value,
+  href,
+  icon,
+  tone = 'blue',
+  hint,
+}: {
+  label: string;
+  value: ReactNode;
+  href?: string;
+  icon?: IconName;
+  tone?: keyof typeof statTones;
+  /** Small line under the value, e.g. "of 24 enrolled". */
+  hint?: ReactNode;
+}) {
   const body = (
-    <div className="surface rounded-xl border p-4">
-      <p className="muted text-sm">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    <div
+      className={cx(
+        'surface shadow-card flex h-full items-start justify-between gap-3 rounded-2xl border p-4 sm:p-5',
+        href &&
+          'transition hover:-translate-y-0.5 hover:border-brand-300 dark:hover:border-brand-700',
+      )}
+    >
+      <div className="min-w-0">
+        <p className="muted text-[13px] font-medium">{label}</p>
+        <p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+        {hint && <p className="muted mt-1 text-xs">{hint}</p>}
+      </div>
+      {icon && (
+        <span
+          className={cx(
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+            statTones[tone],
+          )}
+        >
+          <Icon name={icon} size={20} />
+        </span>
+      )}
     </div>
   );
   return href ? (
-    <Link href={href} className="block transition hover:opacity-90">
+    <Link href={href} className="block rounded-2xl">
       {body}
     </Link>
   ) : (
     body
+  );
+}
+
+const avatarTones = [
+  'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200',
+  'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
+  'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200',
+  'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-200',
+  'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200',
+  'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200',
+  'bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-200',
+];
+
+/** Stable small hash so the same name always gets the same colour. */
+export function hashIndex(text: string, mod: number) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return Math.abs(h) % mod;
+}
+
+/** Initials avatar; colour is derived from the name. */
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const letters =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase() || '?';
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold',
+        avatarTones[hashIndex(name, avatarTones.length)],
+        size === 'sm' && 'h-7 w-7 text-[11px]',
+        size === 'md' && 'h-9 w-9 text-xs',
+        size === 'lg' && 'h-14 w-14 text-lg',
+      )}
+    >
+      {letters}
+    </span>
+  );
+}
+
+/** Name with avatar and an optional secondary line, for table cells and lists. */
+export function Person({
+  name,
+  sub,
+  size = 'md',
+}: {
+  name: string;
+  sub?: ReactNode;
+  size?: 'sm' | 'md';
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <Avatar name={name} size={size} />
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate font-medium">{name}</span>
+        {sub && <span className="muted block truncate text-xs font-normal">{sub}</span>}
+      </span>
+    </span>
+  );
+}
+
+/** Search box with a leading icon; `label` is visually hidden. */
+export function SearchField({
+  label,
+  className,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return (
+    <label className={cx('relative block', className)}>
+      <span className="sr-only">{label}</span>
+      <Icon
+        name="search"
+        size={16}
+        className="muted pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+      />
+      <input type="search" {...props} className={cx(inputCls, 'pl-9')} />
+    </label>
+  );
+}
+
+/** Compact select for toolbars; `label` is visually hidden. */
+export function FilterSelect({
+  label,
+  options,
+  placeholder,
+  className,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  label: string;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+}) {
+  return (
+    <label className={cx('block', className)}>
+      <span className="sr-only">{label}</span>
+      <select {...props} className={inputCls}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** A row of filters above a list. */
+export function Toolbar({ children, end }: { children: ReactNode; end?: ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2.5">
+      {children}
+      {end && <div className="ml-auto flex flex-wrap items-center gap-2">{end}</div>}
+    </div>
+  );
+}
+
+/** Previous / current / next stepper with a label, e.g. for weeks. */
+export function RangeNav({
+  label,
+  onPrev,
+  onNext,
+  onToday,
+  todayLabel = 'Today',
+  nextDisabled,
+}: {
+  label: ReactNode;
+  onPrev: () => void;
+  onNext: () => void;
+  onToday?: () => void;
+  todayLabel?: string;
+  nextDisabled?: boolean;
+}) {
+  const btn =
+    'inline-flex h-9 items-center justify-center px-2.5 transition hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-40';
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <div className="surface shadow-card border-theme inline-flex overflow-hidden rounded-lg border">
+        <button type="button" className={btn} onClick={onPrev} aria-label="Previous">
+          <Icon name="chevronLeft" size={16} />
+        </button>
+        {onToday && (
+          <button
+            type="button"
+            className={cx(btn, 'border-theme border-x px-3 text-sm font-medium')}
+            onClick={onToday}
+          >
+            {todayLabel}
+          </button>
+        )}
+        <button
+          type="button"
+          className={btn}
+          onClick={onNext}
+          disabled={nextDisabled}
+          aria-label="Next"
+        >
+          <Icon name="chevronRight" size={16} />
+        </button>
+      </div>
+      <span className="text-sm font-semibold">{label}</span>
+    </div>
+  );
+}
+
+const barTones = {
+  blue: 'bg-brand-600',
+  green: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  red: 'bg-red-500',
+};
+
+export function ProgressBar({
+  value,
+  tone,
+  className,
+  label,
+}: {
+  /** 0–100 */
+  value: number;
+  tone?: keyof typeof barTones;
+  className?: string;
+  label?: string;
+}) {
+  const v = Math.max(0, Math.min(100, value));
+  const t = tone ?? (v >= 75 ? 'green' : v >= 50 ? 'blue' : v >= 35 ? 'amber' : 'red');
+  return (
+    <div
+      role="progressbar"
+      aria-valuenow={Math.round(v)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label}
+      className={cx(
+        'h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700',
+        className,
+      )}
+    >
+      <div
+        className={cx('h-full rounded-full transition-all', barTones[t])}
+        style={{ width: `${v}%` }}
+      />
+    </div>
+  );
+}
+
+/** Label/value pairs, e.g. a profile. */
+export function DefinitionList({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="divide-y divide-[var(--border)] text-sm">
+      {items.map((it) => (
+        <div key={it.label} className="grid grid-cols-3 gap-3 py-2.5 first:pt-0 last:pb-0">
+          <dt className="muted">{it.label}</dt>
+          <dd className="col-span-2 min-w-0 break-words font-medium">{it.value ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Back link shown above a detail page header. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="muted mb-3 inline-flex items-center gap-1 text-sm transition hover:text-[var(--text)]"
+    >
+      <Icon name="chevronLeft" size={16} />
+      {children}
+    </Link>
+  );
+}
+
+/** Circular percentage gauge. */
+export function ScoreRing({
+  value,
+  size = 120,
+  label,
+  children,
+}: {
+  /** 0–100 */
+  value: number;
+  size?: number;
+  label: string;
+  children?: ReactNode;
+}) {
+  const v = Math.max(0, Math.min(100, value));
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  const tone =
+    v >= 75
+      ? 'stroke-emerald-500'
+      : v >= 50
+        ? 'stroke-brand-500'
+        : v >= 35
+          ? 'stroke-amber-500'
+          : 'stroke-red-500';
+  return (
+    <div
+      className="relative shrink-0"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={label}
+    >
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          strokeWidth="9"
+          className="stroke-slate-200 dark:stroke-slate-700"
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          strokeWidth="9"
+          strokeLinecap="round"
+          className={cx(tone, 'transition-all duration-700')}
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - v / 100)}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
+        {children}
+      </div>
+    </div>
   );
 }

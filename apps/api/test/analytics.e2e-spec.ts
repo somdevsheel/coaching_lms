@@ -13,8 +13,12 @@ describe('Analytics and reports (e2e)', () => {
   });
   afterAll(() => t.close());
 
-  const api = (method: 'get' | 'post' | 'put' | 'patch', path: string, token: string, body?: object) =>
-    t.http[method](`/api/v1${path}`).set(auth(token)).send(body);
+  const api = (
+    method: 'get' | 'post' | 'put' | 'patch',
+    path: string,
+    token: string,
+    body?: object,
+  ) => t.http[method](`/api/v1${path}`).set(auth(token)).send(body);
 
   it('computes batch, teacher and student figures from real records only', async () => {
     const f = await teachingFixture(t, admin, 2);
@@ -59,9 +63,14 @@ describe('Analytics and reports (e2e)', () => {
     const sub = await api('put', `/assignments/${asg.body.id}/submission`, a!.token, {
       text: 'Answers',
     });
-    await api('patch', `/assignments/${asg.body.id}/submissions/${sub.body.id}/grade`, f.teacherToken, {
-      marks: 15,
-    });
+    await api(
+      'patch',
+      `/assignments/${asg.body.id}/submissions/${sub.body.id}/grade`,
+      f.teacherToken,
+      {
+        marks: 15,
+      },
+    );
     // Let it fall due now, after both students had joined.
     await t.prisma.assignment.update({
       where: { id: asg.body.id },
@@ -98,7 +107,9 @@ describe('Analytics and reports (e2e)', () => {
       where: { id: exam.body.id },
       data: { endsAt: new Date(Date.now() - 60_000) },
     });
-    expect((await api('post', `/exams/${exam.body.id}/results/publish`, admin.token)).status).toBe(200);
+    expect((await api('post', `/exams/${exam.body.id}/results/publish`, admin.token)).status).toBe(
+      200,
+    );
 
     const teacher = await api('get', '/analytics/teacher', f.teacherToken);
     expect(teacher.body.batches[0]).toMatchObject({

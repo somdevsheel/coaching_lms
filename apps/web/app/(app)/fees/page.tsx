@@ -7,7 +7,6 @@ import { useState } from 'react';
 import { PERMISSIONS } from '@cip/shared-types';
 import { createInvoiceSchema, invoicesFromPlanSchema } from '@cip/validation';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -20,7 +19,11 @@ import {
   Stat,
   StatusBadge,
   Table,
+  Person,
+  SearchField,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { StudentPicker } from '@/components/student-picker';
 import { api, errorMessage, fieldErrors, formatDate, formatInr } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -259,15 +262,20 @@ export default function FeesPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Insights"
         title="Fees & payments"
         description="Invoices, collections and dues. Amounts in INR."
         actions={
           <>
-            <Link href="/fees/plans" className="rounded-lg border px-3.5 py-2 text-sm font-medium">
-              Fee plans
+            <Link href="/fees/plans">
+              <Button variant="secondary">
+                <Icon name="layers" size={16} />
+                Fee plans
+              </Button>
             </Link>
             {canManage && (
               <Button onClick={() => setCreating((c) => !c)}>
+                <Icon name={creating ? 'close' : 'plus'} size={16} />
                 {creating ? 'Close' : 'New invoice'}
               </Button>
             )}
@@ -278,16 +286,39 @@ export default function FeesPage() {
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label="Collected (all time)"
+            icon="wallet"
+            tone="green"
             value={formatInr(summary.data.collectedPaise - summary.data.refundedPaise)}
+            hint={
+              summary.data.refundedPaise
+                ? `after ${formatInr(summary.data.refundedPaise)} refunded`
+                : 'net of refunds'
+            }
           />
-          <Stat label="Outstanding" value={formatInr(summary.data.outstandingPaise)} />
           <Stat
-            label={`Overdue (${summary.data.overdueCount})`}
+            label="Outstanding"
+            icon="clock"
+            tone="amber"
+            value={formatInr(summary.data.outstandingPaise)}
+            hint="issued, not yet paid"
+          />
+          <Stat
+            label="Overdue"
+            icon="alert"
+            tone="red"
             value={formatInr(summary.data.overduePaise)}
+            hint={`${summary.data.overdueCount} ${summary.data.overdueCount === 1 ? 'invoice' : 'invoices'} past due`}
           />
           <Stat
             label="Online payments"
-            value={summary.data.onlinePayments ? 'Enabled' : 'Not configured'}
+            icon="lightning"
+            tone={summary.data.onlinePayments ? 'violet' : 'slate'}
+            value={summary.data.onlinePayments ? 'Enabled' : 'Off'}
+            hint={
+              summary.data.onlinePayments
+                ? 'Students can pay in the portal'
+                : 'Razorpay is not configured'
+            }
           />
         </div>
       )}
@@ -301,41 +332,67 @@ export default function FeesPage() {
           }}
         />
       )}
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="w-72">
-          <Input
-            label="Search"
-            placeholder="Invoice no., student name or code"
-            value={list.search}
-            onChange={(e) => list.setSearch(e.target.value)}
-          />
+      <Toolbar
+        end={
+          list.data ? (
+            <span className="muted text-sm">
+              {list.data.total} {list.data.total === 1 ? 'invoice' : 'invoices'}
+            </span>
+          ) : null
+        }
+      >
+        <SearchField
+          label="Search invoices"
+          className="w-full sm:w-72"
+          placeholder="Invoice no., student name or code"
+          value={list.search}
+          onChange={(e) => list.setSearch(e.target.value)}
+        />
+        <div
+          role="tablist"
+          aria-label="Filter invoices"
+          className="surface-2 border-theme flex flex-wrap rounded-lg border p-1 text-sm"
+        >
+          {[
+            { value: '', label: 'All' },
+            { value: 'overdue', label: 'Overdue' },
+            { value: 'ISSUED', label: 'Unpaid' },
+            { value: 'PARTIALLY_PAID', label: 'Part paid' },
+            { value: 'PAID', label: 'Paid' },
+            { value: 'CANCELLED', label: 'Cancelled' },
+          ].map((o) => {
+            const current = filter.overdue ? 'overdue' : (filter.status ?? '');
+            const on = current === o.value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => {
+                  setFilter(
+                    o.value === 'overdue'
+                      ? { overdue: 'true' }
+                      : o.value
+                        ? { status: o.value }
+                        : {},
+                  );
+                  list.setPage(1);
+                }}
+                className={`rounded-md px-2.5 py-1 font-medium transition ${on ? 'surface shadow-card text-brand-700 dark:text-brand-200' : 'muted hover:text-[var(--text)]'}`}
+              >
+                {o.label}
+              </button>
+            );
+          })}
         </div>
-        <div className="w-48">
-          <Select
-            label="Show"
-            value={filter.overdue ? 'overdue' : (filter.status ?? '')}
-            onChange={(e) => {
-              const v = e.target.value;
-              setFilter(v === 'overdue' ? { overdue: 'true' } : v ? { status: v } : {});
-              list.setPage(1);
-            }}
-            options={[
-              { value: '', label: 'All invoices' },
-              { value: 'overdue', label: 'Overdue' },
-              { value: 'ISSUED', label: 'Unpaid' },
-              { value: 'PARTIALLY_PAID', label: 'Partially paid' },
-              { value: 'PAID', label: 'Paid' },
-              { value: 'CANCELLED', label: 'Cancelled' },
-            ]}
-          />
-        </div>
-      </div>
+      </Toolbar>
       {list.isLoading ? (
         <Loading />
       ) : list.error ? (
         <ErrorState message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : !list.data?.items.length ? (
-        <EmptyState title="No invoices" />
+        <EmptyState icon="wallet" title="No invoices match" />
       ) : (
         <>
           <Table
@@ -345,29 +402,47 @@ export default function FeesPage() {
             columns={[
               {
                 header: 'Invoice',
-                cell: (r) => <span className="font-mono text-xs">{r.invoiceNo}</span>,
+                cell: (r) => (
+                  <span className="leading-tight">
+                    <span className="block font-mono text-xs">{r.invoiceNo}</span>
+                    <span className="muted block text-xs font-normal">{r.title}</span>
+                  </span>
+                ),
               },
               {
                 header: 'Student',
-                cell: (r) =>
-                  `${r.student?.user.profile?.firstName ?? ''} ${r.student?.user.profile?.lastName ?? ''} (${r.student?.studentCode})`,
+                cell: (r) => (
+                  <Person
+                    size="sm"
+                    name={
+                      `${r.student?.user.profile?.firstName ?? ''} ${r.student?.user.profile?.lastName ?? ''}`.trim() ||
+                      '—'
+                    }
+                    sub={r.student?.studentCode}
+                  />
+                ),
               },
-              { header: 'Title', cell: (r) => r.title },
               { header: 'Due', cell: (r) => formatDate(r.dueDate) },
-              { header: 'Total', cell: (r) => formatInr(r.totalPaise), className: 'text-right' },
+              {
+                header: 'Total',
+                cell: (r) => <span className="tabular-nums">{formatInr(r.totalPaise)}</span>,
+                className: 'text-right',
+              },
               {
                 header: 'Balance',
-                cell: (r) => formatInr(r.balancePaise),
+                cell: (r) => (
+                  <span
+                    className={`tabular-nums ${Number(r.balancePaise) > 0 ? 'font-semibold' : 'muted'}`}
+                  >
+                    {formatInr(r.balancePaise)}
+                  </span>
+                ),
                 className: 'text-right',
               },
               {
                 header: 'Status',
                 cell: (r) =>
-                  r.overdue ? (
-                    <Badge color="red">overdue</Badge>
-                  ) : (
-                    <StatusBadge status={r.status} />
-                  ),
+                  r.overdue ? <StatusBadge status="OVERDUE" /> : <StatusBadge status={r.status} />,
               },
             ]}
           />

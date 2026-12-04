@@ -49,7 +49,7 @@ function Reset() {
     );
   return (
     <form className="space-y-4" onSubmit={onSubmit}>
-      <h1 className="text-xl font-semibold">Choose a new password</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
       {error && <ErrorState message={error} />}
       <Input
         label="New password"

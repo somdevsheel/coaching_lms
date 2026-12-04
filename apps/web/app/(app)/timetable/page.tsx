@@ -5,20 +5,22 @@ import { useMemo, useState } from 'react';
 import { CLASS_MODES } from '@cip/shared-types';
 import { createClassSessionSchema, createRecurringScheduleSchema } from '@cip/validation';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
   ErrorState,
+  FilterSelect,
   Input,
   Loading,
   PageHeader,
+  RangeNav,
   Select,
-  StatusBadge,
+  Toolbar,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { blank, useForm } from '@/components/form';
 import { useOptions } from '@/components/options';
-import type { SessionRow } from '@/components/sessions-list';
+import { ClassList, type SessionRow } from '@/components/sessions-list';
 import {
   ApiError,
   api,
@@ -144,7 +146,12 @@ function ScheduleForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Card title="Schedule a class" className="mb-6">
+    <Card
+      title="Schedule a class"
+      description="Clashes with the teacher, batch or room are checked before saving."
+      icon="calendar"
+      className="mb-6"
+    >
       <form
         className="grid gap-4 sm:grid-cols-3"
         noValidate
@@ -153,15 +160,28 @@ function ScheduleForm({ onDone }: { onDone: () => void }) {
           submit();
         }}
       >
-        <div className="flex gap-4 text-sm sm:col-span-3">
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={!recurring} onChange={() => setRecurring(false)} /> One
-            class
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" checked={recurring} onChange={() => setRecurring(true)} /> Weekly
-            recurring
-          </label>
+        <div className="sm:col-span-3">
+          <div
+            role="radiogroup"
+            aria-label="Schedule type"
+            className="surface-2 border-theme inline-flex rounded-lg border p-1 text-sm"
+          >
+            {[
+              { v: false, label: 'One class' },
+              { v: true, label: 'Weekly recurring' },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                role="radio"
+                aria-checked={recurring === o.v}
+                onClick={() => setRecurring(o.v)}
+                className={`rounded-md px-3 py-1.5 font-medium transition ${recurring === o.v ? 'surface shadow-card text-brand-700 dark:text-brand-200' : 'muted hover:text-[var(--text)]'}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
         </div>
         <Select
           label="Batch"
@@ -207,23 +227,23 @@ function ScheduleForm({ onDone }: { onDone: () => void }) {
             <Input label="To" type="date" {...f.bind('toDate')} />
             <fieldset className="space-y-1.5">
               <legend className="text-sm font-medium">Days</legend>
-              <div className="flex flex-wrap gap-2 text-sm">
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
-                  <label key={d} className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={weekdays.includes(i + 1)}
-                      onChange={(e) =>
-                        setWeekdays(
-                          e.target.checked
-                            ? [...weekdays, i + 1]
-                            : weekdays.filter((x) => x !== i + 1),
-                        )
+              <div className="flex flex-wrap gap-1.5 text-sm">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => {
+                  const on = weekdays.includes(i + 1);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setWeekdays(on ? weekdays.filter((x) => x !== i + 1) : [...weekdays, i + 1])
                       }
-                    />
-                    {d}
-                  </label>
-                ))}
+                      className={`h-9 w-11 rounded-lg border text-xs font-semibold transition ${on ? 'border-brand-600 bg-brand-600 text-white' : 'surface border-theme muted hover:text-[var(--text)]'}`}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
           </>
@@ -271,15 +291,27 @@ export default function TimetablePage() {
   });
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const byDay = (d: string) => (q.data ?? []).filter((s) => instituteDayOf(s.startsAt) === d);
+  const sessions = q.data ?? [];
+  const countOn = (d: string) =>
+    sessions.filter((s) => instituteDayOf(s.startsAt) === d && s.status !== 'CANCELLED').length;
+  const today = instituteDate();
+  const fmt = (d: string, o: Intl.DateTimeFormatOptions) =>
+    formatDateTime(`${d}T12:00:00+05:30`, o);
+  const weekLabel = `${fmt(week, { day: 'numeric', month: 'short' })} – ${fmt(addDays(week, 6), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const online = sessions.filter((s) => s.mode !== 'OFFLINE' && s.status !== 'CANCELLED').length;
+  const cancelled = sessions.filter((s) => s.status === 'CANCELLED').length;
 
   return (
     <>
       <PageHeader
+        eyebrow="Academics"
         title="Timetable"
-        description="All times shown in IST."
+        description="Every class across batches. All times are in IST."
         actions={
-          <Button onClick={() => setOpen(!open)}>{open ? 'Close' : 'Schedule class'}</Button>
+          <Button onClick={() => setOpen(!open)}>
+            <Icon name={open ? 'close' : 'plus'} size={16} />
+            {open ? 'Close' : 'Schedule class'}
+          </Button>
         }
       />
       {open && (
@@ -290,25 +322,56 @@ export default function TimetablePage() {
           }}
         />
       )}
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Button variant="secondary" onClick={() => setWeek(addDays(week, -7))}>
-          ← Previous
-        </Button>
-        <Button variant="secondary" onClick={() => setWeek(mondayOf(instituteDate()))}>
-          This week
-        </Button>
-        <Button variant="secondary" onClick={() => setWeek(addDays(week, 7))}>
-          Next →
-        </Button>
-        <div className="min-w-[220px]">
-          <Select
+      <Toolbar
+        end={
+          <FilterSelect
             label="Batch"
+            className="min-w-[220px]"
             placeholder="All batches"
             options={batches.data ?? []}
             value={batchId}
             onChange={(e) => setBatchId(e.target.value)}
           />
-        </div>
+        }
+      >
+        <RangeNav
+          label={weekLabel}
+          onPrev={() => setWeek(addDays(week, -7))}
+          onNext={() => setWeek(addDays(week, 7))}
+          onToday={() => setWeek(mondayOf(instituteDate()))}
+          todayLabel="This week"
+        />
+      </Toolbar>
+      <div className="mb-5 grid grid-cols-7 gap-1.5 sm:gap-2">
+        {days.map((d) => {
+          const n = countOn(d);
+          const isToday = d === today;
+          return (
+            <a
+              key={d}
+              href={n ? `#day-${d}` : undefined}
+              className={`flex flex-col items-center rounded-xl border px-1 py-2.5 text-center transition ${
+                isToday
+                  ? 'border-brand-600 bg-brand-600 text-white shadow-sm shadow-brand-600/30'
+                  : 'surface border-theme shadow-card hover:border-brand-300 dark:hover:border-brand-700'
+              } ${n ? '' : 'pointer-events-none'}`}
+            >
+              <span
+                className={`text-[11px] font-semibold uppercase tracking-wide ${isToday ? 'text-white/80' : 'muted'}`}
+              >
+                {fmt(d, { weekday: 'short' })}
+              </span>
+              <span className="text-lg font-semibold tabular-nums">
+                {fmt(d, { day: 'numeric' })}
+              </span>
+              <span
+                className={`text-[11px] ${isToday ? 'text-white/85' : n ? 'text-brand-600 dark:text-brand-400' : 'muted'}`}
+              >
+                {n ? `${n} ${n === 1 ? 'class' : 'classes'}` : '—'}
+              </span>
+            </a>
+          );
+        })}
       </div>
       {cancel.error && (
         <div className="mb-4">
@@ -318,65 +381,38 @@ export default function TimetablePage() {
       {q.isLoading ? (
         <Loading />
       ) : q.error ? (
-        <ErrorState message={errorMessage(q.error)} />
-      ) : !q.data?.length ? (
-        <EmptyState title="No classes this week" />
+        <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />
+      ) : !sessions.length ? (
+        <EmptyState
+          icon="calendar"
+          title="No classes this week"
+          description="Schedule a single class or a weekly series for a batch."
+          action={<Button onClick={() => setOpen(true)}>Schedule class</Button>}
+        />
       ) : (
-        <div className="space-y-4">
-          {days.map((d) => {
-            const items = byDay(d);
-            if (!items.length) return null;
-            return (
-              <Card
-                key={d}
-                title={formatDateTime(`${d}T12:00:00+05:30`, {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                })}
-              >
-                <ul className="divide-y divide-[var(--border)]">
-                  {items.map((s) => (
-                    <li
-                      key={s.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
-                    >
-                      <div>
-                        <p className="font-medium">
-                          {formatDateTime(s.startsAt, { hour: 'numeric', minute: '2-digit' })}–
-                          {formatDateTime(s.endsAt, { hour: 'numeric', minute: '2-digit' })} ·{' '}
-                          {s.subject?.name ?? s.title ?? 'Class'} · {s.batch.name}
-                        </p>
-                        <p className="muted">
-                          {fullName(s.teacher.user.profile)}
-                          {s.classroom ? ` · ${s.classroom.name}` : ''}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge color={s.mode === 'ONLINE' ? 'blue' : 'gray'}>
-                          {s.mode.toLowerCase()}
-                        </Badge>
-                        <StatusBadge status={s.status} />
-                        {s.status === 'SCHEDULED' && (
-                          <Button
-                            variant="ghost"
-                            onClick={() => {
-                              const reason = prompt('Reason for cancelling this class?');
-                              if (reason && reason.trim().length >= 3)
-                                cancel.mutate({ id: s.id, reason });
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })}
-        </div>
+        <Card
+          title={`${sessions.length - cancelled} classes this week`}
+          description={`${online} online${cancelled ? ` · ${cancelled} cancelled` : ''}`}
+          icon="calendar"
+        >
+          <ClassList
+            sessions={sessions}
+            action={(s) =>
+              s.status === 'SCHEDULED' && new Date(s.endsAt).getTime() > Date.now() ? (
+                <Button
+                  variant="ghost"
+                  className="!px-2 !py-1 text-xs text-red-600 dark:text-red-400"
+                  onClick={() => {
+                    const reason = prompt('Reason for cancelling this class?');
+                    if (reason && reason.trim().length >= 3) cancel.mutate({ id: s.id, reason });
+                  }}
+                >
+                  Cancel
+                </Button>
+              ) : null
+            }
+          />
+        </Card>
       )}
     </>
   );

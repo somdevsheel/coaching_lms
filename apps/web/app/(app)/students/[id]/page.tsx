@@ -11,10 +11,12 @@ import {
   Input,
   Loading,
   Notice,
-  PageHeader,
   StatusBadge,
   Textarea,
+  Avatar,
+  BackLink,
 } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { StudentDocuments } from '@/components/student-documents';
 import { api, errorMessage, formatDate, formatDateTime } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -65,9 +67,11 @@ interface StudentDetail {
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[140px_1fr] gap-2 py-1.5 text-sm">
+    <div className="grid grid-cols-[150px_1fr] gap-3 border-b border-[var(--border)] py-2.5 text-sm last:border-0">
       <dt className="muted">{label}</dt>
-      <dd>{value || '—'}</dd>
+      <dd className="min-w-0 break-words font-medium">
+        {value || <span className="muted font-normal">—</span>}
+      </dd>
     </div>
   );
 }
@@ -128,11 +132,38 @@ function StudentDetailView() {
 
   return (
     <>
-      <PageHeader
-        title={fullName(p)}
-        description={`Student ID ${s.studentCode}`}
-        actions={<StatusBadge status={s.status} />}
-      />
+      <BackLink href="/students">All students</BackLink>
+      <section className="surface shadow-card mb-6 overflow-hidden rounded-2xl border">
+        <div className="brand-gradient h-20 sm:h-24" aria-hidden />
+        <div className="flex flex-wrap items-start justify-between gap-4 px-5 pb-5 sm:px-6">
+          <div className="flex min-w-0 items-start gap-4">
+            <span className="-mt-8 rounded-full bg-[var(--surface)] ring-4 ring-[var(--surface)]">
+              <Avatar name={fullName(p)} size="lg" />
+            </span>
+            <div className="min-w-0 pt-3">
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{fullName(p)}</h1>
+              <p className="muted mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span className="font-mono">{s.studentCode}</span>
+                {s.user.email && (
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name="mail" size={14} />
+                    {s.user.email}
+                  </span>
+                )}
+                {s.user.phone && (
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name="phone" size={14} />
+                    {s.user.phone}
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="pt-4">
+            <StatusBadge status={s.status} />
+          </div>
+        </div>
+      </section>
       {created && (
         <div className="mb-4">
           <Notice>
@@ -141,7 +172,7 @@ function StudentDetailView() {
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Profile" className="lg:col-span-2">
+        <Card title="Profile" icon="user" className="lg:col-span-2">
           <dl>
             <Row label="Email" value={s.user.email} />
             <Row label="Mobile" value={s.user.phone} />
@@ -161,7 +192,7 @@ function StudentDetailView() {
           </dl>
         </Card>
         {can(user, PERMISSIONS.ADMISSIONS_MANAGE) && (
-          <Card title="Admission status">
+          <Card title="Admission status" icon="shield">
             {next.length === 0 ? (
               <p className="muted text-sm">No further status changes are possible.</p>
             ) : (
@@ -175,7 +206,12 @@ function StudentDetailView() {
                   {next.map((st) => (
                     <Button
                       key={st}
-                      variant={st === 'WITHDRAWN' || st === 'SUSPENDED' ? 'danger' : 'secondary'}
+                      variant="secondary"
+                      className={
+                        st === 'WITHDRAWN' || st === 'SUSPENDED'
+                          ? 'text-red-600 hover:!bg-red-50 dark:text-red-400 dark:hover:!bg-red-500/10'
+                          : undefined
+                      }
                       loading={changeStatus.isPending && changeStatus.variables === st}
                       onClick={() => {
                         if (
@@ -193,29 +229,49 @@ function StudentDetailView() {
                 {changeStatus.error && <ErrorState message={errorMessage(changeStatus.error)} />}
               </div>
             )}
-            {history.data && (
-              <ol className="mt-5 space-y-2 border-t border-[var(--border)] pt-4 text-sm">
-                {history.data.map((h) => (
-                  <li key={h.id}>
-                    <StatusBadge status={h.toStatus} />{' '}
-                    <span className="muted">{formatDateTime(h.createdAt)}</span>
-                    {h.reason && <p className="muted text-xs">{h.reason}</p>}
-                  </li>
-                ))}
-              </ol>
+            {!!history.data?.length && (
+              <div className="mt-5 border-t border-[var(--border)] pt-4">
+                <p className="muted mb-3 text-xs font-semibold uppercase tracking-wider">History</p>
+                <ol className="relative space-y-4 border-l border-[var(--border)] pl-5 text-sm">
+                  {history.data.map((h) => (
+                    <li key={h.id} className="relative">
+                      <span
+                        aria-hidden
+                        className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-[var(--surface)]"
+                      />
+                      <StatusBadge status={h.toStatus} />
+                      <p className="muted mt-1 text-xs">{formatDateTime(h.createdAt)}</p>
+                      {h.reason && <p className="mt-0.5 text-xs">{h.reason}</p>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
             )}
           </Card>
         )}
-        <Card title="Batches & courses">
-          <ul className="space-y-1 text-sm">
+        <Card title="Batches & courses" icon="layers">
+          <ul className="space-y-3 text-sm">
             {s.batches.map((b) => (
-              <li key={b.batch.id}>
-                Batch: {b.batch.name} ({b.batch.code})
+              <li key={b.batch.id} className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+                  <Icon name="layers" size={15} />
+                </span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block font-medium">{b.batch.name}</span>
+                  <span className="muted block font-mono text-xs">Batch · {b.batch.code}</span>
+                </span>
               </li>
             ))}
             {s.enrollments.map((e) => (
-              <li key={e.id}>
-                Course: {e.course.title} <StatusBadge status={e.status} />
+              <li key={e.id} className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <Icon name="book" size={15} />
+                </span>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block font-medium">{e.course.title}</span>
+                  <span className="muted block text-xs">Course enrolment</span>
+                </span>
+                <StatusBadge status={e.status} />
               </li>
             ))}
             {!s.batches.length && !s.enrollments.length && (
@@ -223,13 +279,21 @@ function StudentDetailView() {
             )}
           </ul>
         </Card>
-        <Card title="Parents / guardians">
+        <Card title="Parents / guardians" icon="users">
           {s.guardians.length ? (
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-3 text-sm">
               {s.guardians.map((g) => (
-                <li key={g.id}>
-                  <span className="font-medium">{g.name}</span> ({g.relation}) · {g.phone}
-                  {g.isEmergencyContact && <span className="muted"> · emergency contact</span>}
+                <li key={g.id} className="flex items-center gap-3">
+                  <Avatar name={g.name} size="sm" />
+                  <span className="min-w-0 leading-tight">
+                    <span className="block font-medium">
+                      {g.name} <span className="muted font-normal">· {g.relation}</span>
+                    </span>
+                    <span className="muted block text-xs">
+                      {g.phone}
+                      {g.isEmergencyContact && ' · emergency contact'}
+                    </span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -237,7 +301,8 @@ function StudentDetailView() {
             <p className="muted text-sm">None recorded.</p>
           )}
         </Card>
-        <Card title="Applications">
+        <Card title="Applications" icon="clipboard">
+          {!s.admissions.length && <p className="muted text-sm">No applications on record.</p>}
           <ul className="space-y-2 text-sm">
             {s.admissions.map((a) => (
               <li key={a.id}>
@@ -250,7 +315,12 @@ function StudentDetailView() {
         </Card>
         <StudentDocuments studentId={id} canManage={can(user, PERMISSIONS.STUDENTS_UPDATE)} />
         {notes.data && (
-          <Card title="Internal notes" className="lg:col-span-3">
+          <Card
+            title="Internal notes"
+            icon="pencil"
+            description="Visible to staff only."
+            className="lg:col-span-3"
+          >
             {can(user, PERMISSIONS.STUDENTS_UPDATE) && (
               <form
                 className="mb-4 space-y-2"
@@ -275,11 +345,11 @@ function StudentDetailView() {
                 </Button>
               </form>
             )}
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-3 text-sm">
               {notes.data.map((n) => (
-                <li key={n.id}>
-                  <span className="muted text-xs">{formatDateTime(n.createdAt)}</span>
-                  <p>{n.body}</p>
+                <li key={n.id} className="surface-2 border-theme rounded-lg border px-3 py-2.5">
+                  <p className="whitespace-pre-line">{n.body}</p>
+                  <span className="muted mt-1 block text-xs">{formatDateTime(n.createdAt)}</span>
                 </li>
               ))}
               {!notes.data.length && <li className="muted">No notes.</li>}

@@ -69,7 +69,7 @@ function LoginForm() {
     return (
       <form onSubmit={onMfa} className="space-y-5" noValidate>
         <div>
-          <h1 className="text-xl font-semibold">Two-factor verification</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Two-factor verification</h1>
           <p className="muted mt-1 text-sm">
             {useRecovery
               ? 'Enter one of your saved recovery codes. Each code works once.'
@@ -119,8 +119,8 @@ function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <div>
-        <h1 className="text-xl font-semibold">Sign in</h1>
-        <p className="muted mt-1 text-sm">Use your email address or mobile number.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <p className="muted mt-1 text-sm">Sign in with your email address or mobile number.</p>
       </div>
       {error && <ErrorState message={error} />}
       {unverified && (
@@ -152,17 +152,25 @@ function LoginForm() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <Button type="submit" className="w-full" loading={busy} disabled={!identifier || !password}>
-        Sign in
-      </Button>
-      <div className="flex justify-between text-sm">
-        <Link href="/forgot-password" className="text-brand-600 hover:underline">
+      <div className="-mt-1 flex justify-end text-sm">
+        <Link href="/forgot-password" className="font-medium text-brand-600 hover:underline">
           Forgot password?
         </Link>
-        <Link href="/register" className="text-brand-600 hover:underline">
-          New student? Register
-        </Link>
       </div>
+      <Button
+        type="submit"
+        className="w-full py-2.5"
+        loading={busy}
+        disabled={!identifier || !password}
+      >
+        Sign in
+      </Button>
+      <p className="muted border-theme border-t pt-5 text-center text-sm">
+        New student?{' '}
+        <Link href="/register" className="font-medium text-brand-600 hover:underline">
+          Create an account
+        </Link>
+      </p>
     </form>
   );
 }

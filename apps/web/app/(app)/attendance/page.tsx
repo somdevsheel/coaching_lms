@@ -2,10 +2,18 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Button, Card, PageHeader } from '@/components/ui';
+import { Card, PageHeader, RangeNav, Toolbar } from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { SessionsList } from '@/components/sessions-list';
-import { instituteDate } from '@/lib/api';
+import { formatDateTime, instituteDate } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+
+const short = (d: string, year = false) =>
+  formatDateTime(`${d}T12:00:00+05:30`, {
+    day: 'numeric',
+    month: 'short',
+    ...(year ? { year: 'numeric' } : {}),
+  });
 
 export default function AttendancePage() {
   const { user } = useAuth();
@@ -14,6 +22,7 @@ export default function AttendancePage() {
   return (
     <>
       <PageHeader
+        eyebrow="Teaching"
         title="Attendance"
         description={
           teacher
@@ -21,17 +30,16 @@ export default function AttendancePage() {
             : 'Open any class to review or correct its attendance.'
         }
       />
-      <div className="mb-4 flex gap-2">
-        <Button variant="secondary" onClick={() => setOffset(offset - 7)}>
-          ← Earlier
-        </Button>
-        <Button variant="secondary" onClick={() => setOffset(0)}>
-          This week
-        </Button>
-        <Button variant="secondary" disabled={offset >= 0} onClick={() => setOffset(offset + 7)}>
-          Later →
-        </Button>
-      </div>
+      <Toolbar>
+        <RangeNav
+          label={`${short(instituteDate(offset - 6))} – ${short(instituteDate(offset), true)}`}
+          onPrev={() => setOffset(offset - 7)}
+          onNext={() => setOffset(offset + 7)}
+          nextDisabled={offset >= 0}
+          onToday={() => setOffset(0)}
+          todayLabel="This week"
+        />
+      </Toolbar>
       <Card>
         <SessionsList
           path={teacher ? '/timetable/me' : '/timetable'}
@@ -42,9 +50,15 @@ export default function AttendancePage() {
             s.status === 'CANCELLED' ? null : (
               <Link
                 href={`/attendance/${s.id}`}
-                className="rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200 dark:hover:bg-brand-500/20"
               >
-                Attendance
+                <Icon name="checkCircle" size={14} />
+                {!teacher
+                  ? 'Review'
+                  : Date.now() >= new Date(s.startsAt).getTime() - 15 * 60_000 &&
+                      Date.now() <= new Date(s.endsAt).getTime() + 48 * 3_600_000
+                    ? 'Take attendance'
+                    : 'View'}
               </Link>
             )
           }

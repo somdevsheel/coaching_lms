@@ -59,8 +59,14 @@ interface TeacherStats {
   attendance: { daily: Daily[] };
   batches: BatchStats[];
 }
-export interface StudentStats {
-  attendance: { present: number; late: number; absent: number; excused: number; rate: number | null };
+interface StudentStats {
+  attendance: {
+    present: number;
+    late: number;
+    absent: number;
+    excused: number;
+    rate: number | null;
+  };
   exams: {
     id: string;
     title: string;
@@ -78,7 +84,13 @@ export interface StudentStats {
     submissionRate: number | null;
     averageGradePct: number | null;
   };
-  courses: { id: string; title: string; lessons: number; completed: number; progressPct: number | null }[];
+  courses: {
+    id: string;
+    title: string;
+    lessons: number;
+    completed: number;
+    progressPct: number | null;
+  }[];
 }
 interface AiUsage {
   enabled: boolean;
@@ -88,6 +100,14 @@ interface AiUsage {
   estimatedCostUsd: number;
 }
 
+/** ₹ in Indian short units for chart axes (input in paise). */
+const compactInr = (paise: number) => {
+  const r = paise / 100;
+  if (r >= 1e7) return `₹${+(r / 1e7).toFixed(1)}Cr`;
+  if (r >= 1e5) return `₹${+(r / 1e5).toFixed(1)}L`;
+  if (r >= 1e3) return `₹${+(r / 1e3).toFixed(1)}k`;
+  return `₹${Math.round(r)}`;
+};
 const pctText = (v: number | null) => (v === null ? '—' : `${v}%`);
 const shortDay = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -178,12 +198,22 @@ function InstituteView({ days }: { days: number }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Active students" value={s.counts.activeStudents} />
-        <Stat label="Active teachers" value={s.counts.activeTeachers} />
-        <Stat label="Active batches" value={s.counts.activeBatches} />
-        <Stat label={`Attendance (${days} days)`} value={pctText(s.attendance.rate)} />
+        <Stat label="Active students" value={s.counts.activeStudents} icon="graduation" />
+        <Stat
+          label="Active teachers"
+          value={s.counts.activeTeachers}
+          icon="presentation"
+          tone="violet"
+        />
+        <Stat label="Active batches" value={s.counts.activeBatches} icon="layers" tone="green" />
+        <Stat
+          label={`Attendance (${days} days)`}
+          value={pctText(s.attendance.rate)}
+          icon="checkCircle"
+          tone="amber"
+        />
       </div>
-      <Card title="Daily attendance rate">
+      <Card title="Daily attendance rate" icon="checkCircle">
         {s.attendance.marked === 0 ? (
           <EmptyState title="No attendance marked in this period" />
         ) : (
@@ -197,7 +227,7 @@ function InstituteView({ days }: { days: number }) {
       </Card>
       {canFees && (
         <div className="grid gap-5 lg:grid-cols-3">
-          <Card title="Fees collected per month" className="lg:col-span-2">
+          <Card title="Fees collected per month" icon="wallet" className="lg:col-span-2">
             {!s.fees.monthly.length ? (
               <EmptyState title="No payments in the last six months" />
             ) : (
@@ -210,6 +240,7 @@ function InstituteView({ days }: { days: number }) {
                   detail: `${m.payments} payment${m.payments === 1 ? '' : 's'}`,
                 }))}
                 format={(v) => formatInr(v)}
+                axisFormat={compactInr}
               />
             )}
           </Card>
@@ -255,7 +286,12 @@ function InstituteView({ days }: { days: number }) {
         {!s.batches.length ? (
           <EmptyState title="No active batches" />
         ) : (
-          <Table rows={s.batches} columns={batchColumns} rowKey={(b) => b.id} rowHref={(b) => `/batches/${b.id}`} />
+          <Table
+            rows={s.batches}
+            columns={batchColumns}
+            rowKey={(b) => b.id}
+            rowHref={(b) => `/batches/${b.id}`}
+          />
         )}
       </Card>
       {ai.data && (
@@ -296,11 +332,22 @@ function TeacherView({ days }: { days: number }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Stat label="Your batches" value={s.batches.length} />
-        <Stat label="Classes in the next 7 days" value={s.upcomingClasses7d} />
-        <Stat label="Submissions to grade" value={s.ungradedSubmissions} href="/assignments" />
+        <Stat label="Your batches" value={s.batches.length} icon="layers" />
+        <Stat
+          label="Classes in the next 7 days"
+          value={s.upcomingClasses7d}
+          icon="calendar"
+          tone="green"
+        />
+        <Stat
+          label="Submissions to grade"
+          value={s.ungradedSubmissions}
+          href="/assignments"
+          icon="pencil"
+          tone="amber"
+        />
       </div>
-      <Card title="Daily attendance rate in your batches">
+      <Card title="Daily attendance rate in your batches" icon="checkCircle">
         {marked === 0 ? (
           <EmptyState title="No attendance marked in this period" />
         ) : (
@@ -323,7 +370,7 @@ function TeacherView({ days }: { days: number }) {
   );
 }
 
-export function StudentProgress({ path, days }: { path: string; days: number }) {
+function StudentProgress({ path, days }: { path: string; days: number }) {
   const q = useQuery({
     queryKey: ['analytics', path, days],
     queryFn: () => api.get<StudentStats>(path, { days }),

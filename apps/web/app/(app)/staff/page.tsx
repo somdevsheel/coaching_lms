@@ -15,6 +15,7 @@ import {
   PageHeader,
   Pagination,
   StatusBadge,
+  Person,
   Table,
 } from '@/components/ui';
 import { blank, useForm } from '@/components/form';
@@ -60,7 +61,9 @@ export default function StaffPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Administration"
         title="Staff"
+        description="Office and administrative accounts, and the roles that decide what they can do."
         actions={
           can(user, PERMISSIONS.STAFF_MANAGE) && (
             <Button onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add staff member'}</Button>
@@ -148,22 +151,39 @@ export default function StaffPage() {
       ) : list.error ? (
         <ErrorState message={errorMessage(list.error)} />
       ) : !list.data?.items.length ? (
-        <EmptyState title="No staff accounts" />
+        <EmptyState icon="idCard" title="No staff accounts" />
       ) : (
         <>
           <Table
             rows={list.data.items}
             rowKey={(r) => r.id}
             columns={[
-              { header: 'Name', cell: (r) => fullName(r.user.profile) },
-              { header: 'Code', cell: (r) => r.employeeCode },
-              { header: 'Title', cell: (r) => r.jobTitle ?? '—' },
+              {
+                header: 'Staff member',
+                cell: (r) => (
+                  <Person
+                    name={fullName(r.user.profile)}
+                    sub={`${r.employeeCode}${r.jobTitle ? ` · ${r.jobTitle}` : ''}`}
+                  />
+                ),
+              },
               {
                 header: 'Roles',
                 cell: (r) =>
-                  r.user.roles
-                    .map((x) => ROLE_LABELS[x.role.key as SystemRole] ?? x.role.name)
-                    .join(', '),
+                  r.user.roles.length ? (
+                    <span className="flex flex-wrap gap-1">
+                      {r.user.roles.map((x) => (
+                        <span
+                          key={x.role.key}
+                          className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-200"
+                        >
+                          {ROLE_LABELS[x.role.key as SystemRole] ?? x.role.name}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    '—'
+                  ),
               },
               { header: 'Contact', cell: (r) => r.user.email ?? r.user.phone },
               { header: 'Account', cell: (r) => <StatusBadge status={r.user.status} /> },

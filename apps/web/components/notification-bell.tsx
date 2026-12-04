@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api, formatDateTime } from '@/lib/api';
-import { Button } from './ui';
+import { Icon } from './icons';
 
 interface Notification {
   id: string;
@@ -73,21 +73,22 @@ export function NotificationBell() {
 
   return (
     <div className="relative" ref={panel}>
-      <Button
-        variant="ghost"
+      <button
+        type="button"
+        className="muted relative inline-flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-black/5 hover:text-[var(--text)] dark:hover:bg-white/5"
         aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <span aria-hidden>🔔</span>
+        <Icon name="bell" size={18} />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+          <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-2 ring-[var(--surface)]">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
-      </Button>
+      </button>
       {open && (
-        <div className="surface absolute right-0 z-40 mt-2 w-80 rounded-xl border shadow-lg">
+        <div className="surface shadow-pop absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-xl border">
           <div className="border-theme flex items-center justify-between border-b px-4 py-2">
             <p className="text-sm font-semibold">Notifications</p>
             {unread > 0 && (
@@ -110,7 +111,7 @@ export function NotificationBell() {
                   {n.link ? (
                     <Link
                       href={n.link}
-                      className="block px-4 py-2.5 hover:bg-black/5"
+                      className="block px-4 py-2.5 hover:bg-[var(--surface-2)]"
                       onClick={() => {
                         setOpen(false);
                         if (!n.readAt)
@@ -136,7 +137,7 @@ export function NotificationBell() {
       {toast && (
         <div
           role="status"
-          className="surface fixed bottom-4 right-4 z-50 w-80 rounded-xl border p-4 shadow-lg"
+          className="surface shadow-pop fixed bottom-4 right-4 z-50 w-80 rounded-xl border p-4"
         >
           <p className="text-sm font-semibold">{toast.title}</p>
           <p className="muted text-sm">{toast.body}</p>

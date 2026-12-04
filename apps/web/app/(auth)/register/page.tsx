@@ -57,7 +57,7 @@ export default function RegisterPage() {
   if (done)
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Check your inbox</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Check your inbox</h1>
         <Notice>{done}</Notice>
         {form.phone && !form.email && (
           <Link
@@ -78,7 +78,7 @@ export default function RegisterPage() {
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <div>
-        <h1 className="text-xl font-semibold">Student registration</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Student registration</h1>
         <p className="muted mt-1 text-sm">Create an account to apply for courses.</p>
       </div>
       {error && <ErrorState message={error} />}

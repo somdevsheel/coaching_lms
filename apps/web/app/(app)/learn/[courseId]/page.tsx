@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
+  BackLink,
   Badge,
   Button,
   Card,
@@ -17,10 +18,20 @@ import {
   Textarea,
 } from '@/components/ui';
 import { UploadButton } from '@/components/upload';
+import { Icon, type IconName } from '@/components/icons';
 import { api, errorMessage, fieldErrors } from '@/lib/api';
 import { formatDuration, type CourseContent, type LessonRow, type MediaRow } from '@/lib/types';
 
-const TYPE_ICON: Record<LessonRow['type'], string> = { VIDEO: '▶', DOCUMENT: '📄', TEXT: '¶' };
+const TYPE_ICON: Record<LessonRow['type'], IconName> = {
+  VIDEO: 'play',
+  DOCUMENT: 'fileText',
+  TEXT: 'book',
+};
+const TYPE_LABEL: Record<LessonRow['type'], string> = {
+  VIDEO: 'Video',
+  DOCUMENT: 'Document',
+  TEXT: 'Notes',
+};
 
 function MediaPicker({
   type,
@@ -177,6 +188,12 @@ export default function CourseContentPage() {
   if (q.error) return <ErrorState message={errorMessage(q.error)} />;
   const data = q.data!;
   const manage = data.canManage;
+  const lessons = data.modules.flatMap((m) => m.lessons);
+  const totalLessons = lessons.length;
+  const done = lessons.filter((l) => l.progress?.completedAt).length;
+  const pct = totalLessons ? Math.round((done / totalLessons) * 100) : 0;
+  const totalSec = lessons.reduce((n, l) => n + (l.media?.durationSec ?? 0), 0);
+  const next = lessons.find((l) => !l.progress?.completedAt);
   const move = <T extends { id: string }>(list: T[], i: number, d: -1 | 1) => {
     const ids = list.map((x) => x.id);
     [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
@@ -185,14 +202,56 @@ export default function CourseContentPage() {
 
   return (
     <>
-      <PageHeader
-        title={data.course.title}
-        description={
-          manage
-            ? 'Organise the course into modules and lessons. Students only see published lessons.'
-            : data.course.code
-        }
-      />
+      <BackLink href="/my/courses">My courses</BackLink>
+      {manage ? (
+        <PageHeader
+          eyebrow={data.course.code}
+          title={data.course.title}
+          description="Organise the course into modules and lessons. Students only see published lessons."
+        />
+      ) : (
+        <section className="brand-gradient relative mb-6 overflow-hidden rounded-2xl p-6 text-white shadow-card sm:p-8">
+          <div className="bg-dots absolute inset-0 opacity-30" aria-hidden />
+          <div className="relative flex flex-wrap items-end justify-between gap-6">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-white/75">
+                {data.course.code}
+              </p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+                {data.course.title}
+              </h1>
+              <p className="mt-2 text-sm text-white/80">
+                {data.modules.length} {data.modules.length === 1 ? 'module' : 'modules'} ·{' '}
+                {totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'}
+                {totalSec ? ` · ${formatDuration(totalSec)} of video` : ''}
+              </p>
+              <div className="mt-4 flex max-w-sm items-center gap-3">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/25">
+                  <div className="h-full rounded-full bg-white" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="text-sm font-semibold tabular-nums">{pct}%</span>
+              </div>
+            </div>
+            {next ? (
+              <Link
+                href={`/learn/lesson/${next.id}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50"
+              >
+                <Icon name="play" size={18} />
+                {done ? 'Continue' : 'Start course'}
+                <span className="max-w-48 truncate font-normal text-brand-600/80">
+                  · {next.title}
+                </span>
+              </Link>
+            ) : totalLessons ? (
+              <span className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold">
+                <Icon name="checkCircle" size={18} />
+                Course complete
+              </span>
+            ) : null}
+          </div>
+        </section>
+      )}
       {error && (
         <div className="mb-4">
           <ErrorState message={error} />
@@ -200,6 +259,7 @@ export default function CourseContentPage() {
       )}
       {!data.modules.length && (
         <EmptyState
+          icon="book"
           title="No lessons yet"
           description={
             manage
@@ -212,7 +272,19 @@ export default function CourseContentPage() {
         {data.modules.map((m, mi) => (
           <Card
             key={m.id}
-            title={`${mi + 1}. ${m.title}`}
+            title={
+              <span>
+                <span className="muted mr-2 text-xs font-semibold uppercase tracking-wider">
+                  Module {mi + 1}
+                </span>
+                {m.title}
+              </span>
+            }
+            description={
+              manage
+                ? `${m.lessons.length} ${m.lessons.length === 1 ? 'lesson' : 'lessons'}`
+                : `${m.lessons.filter((l) => l.progress?.completedAt).length} of ${m.lessons.length} done`
+            }
             actions={
               manage && (
                 <div className="flex gap-1">
@@ -228,7 +300,7 @@ export default function CourseContentPage() {
                       )
                     }
                   >
-                    ↑
+                    <Icon name="chevronDown" size={16} className="rotate-180" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -242,7 +314,7 @@ export default function CourseContentPage() {
                       )
                     }
                   >
-                    ↓
+                    <Icon name="chevronDown" size={16} />
                   </Button>
                   <Button
                     variant="ghost"
@@ -269,80 +341,97 @@ export default function CourseContentPage() {
             }
           >
             {!m.lessons.length && <p className="muted text-sm">No lessons in this module.</p>}
-            <ul className="divide-theme divide-y">
-              {m.lessons.map((l, li) => (
-                <li key={l.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                  <span aria-hidden className="w-5 text-center">
-                    {l.progress?.completedAt ? '✓' : TYPE_ICON[l.type]}
-                  </span>
-                  <Link
-                    href={`/learn/lesson/${l.id}`}
-                    className="min-w-0 flex-1 truncate font-medium text-brand-600 hover:underline"
+            <ul className="-mx-2 space-y-0.5">
+              {m.lessons.map((l, li) => {
+                const complete = !!l.progress?.completedAt;
+                const upNext = !manage && next?.id === l.id;
+                return (
+                  <li
+                    key={l.id}
+                    className={`flex flex-wrap items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-[var(--surface-2)] ${upNext ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
                   >
-                    {l.title}
-                  </Link>
-                  {l.media?.durationSec ? (
-                    <span className="muted text-xs">{formatDuration(l.media.durationSec)}</span>
-                  ) : null}
-                  {manage && l.media && l.media.status !== 'READY' && (
-                    <Badge color={l.media.status === 'FAILED' ? 'red' : 'amber'}>
-                      {l.media.status.toLowerCase()}
-                    </Badge>
-                  )}
-                  {manage && (
-                    <div className="flex items-center gap-1">
-                      <Badge color={l.published ? 'green' : 'amber'}>
-                        {l.published ? 'published' : 'draft'}
+                    <span
+                      aria-hidden
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                        complete
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'surface-2 border-theme muted border'
+                      }`}
+                    >
+                      <Icon name={complete ? 'check' : TYPE_ICON[l.type]} size={16} />
+                    </span>
+                    <Link href={`/learn/lesson/${l.id}`} className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium hover:text-brand-600">
+                        {l.title}
+                      </span>
+                      <span className="muted block text-xs">
+                        {TYPE_LABEL[l.type]}
+                        {l.media?.durationSec ? ` · ${formatDuration(l.media.durationSec)}` : ''}
+                        {complete ? ' · Completed' : ''}
+                      </span>
+                    </Link>
+                    {upNext && <Badge color="blue">Up next</Badge>}
+                    {manage && l.media && l.media.status !== 'READY' && (
+                      <Badge color={l.media.status === 'FAILED' ? 'red' : 'amber'}>
+                        {l.media.status.toLowerCase()}
                       </Badge>
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          run(() => api.patch(`/lessons/${l.id}`, { published: !l.published }))
-                        }
-                      >
-                        {l.published ? 'Unpublish' : 'Publish'}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        aria-label="Move lesson up"
-                        disabled={li === 0}
-                        onClick={() =>
-                          run(() =>
-                            api.put(`/modules/${m.id}/lessons/order`, {
-                              ids: move(m.lessons, li, -1),
-                            }),
-                          )
-                        }
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        aria-label="Move lesson down"
-                        disabled={li === m.lessons.length - 1}
-                        onClick={() =>
-                          run(() =>
-                            api.put(`/modules/${m.id}/lessons/order`, {
-                              ids: move(m.lessons, li, 1),
-                            }),
-                          )
-                        }
-                      >
-                        ↓
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          confirm(`Delete "${l.title}"? Student progress for it is removed too.`) &&
-                          run(() => api.delete(`/lessons/${l.id}`))
-                        }
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              ))}
+                    )}
+                    {manage && (
+                      <div className="flex items-center gap-1">
+                        <Badge color={l.published ? 'green' : 'amber'}>
+                          {l.published ? 'published' : 'draft'}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            run(() => api.patch(`/lessons/${l.id}`, { published: !l.published }))
+                          }
+                        >
+                          {l.published ? 'Unpublish' : 'Publish'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          aria-label="Move lesson up"
+                          disabled={li === 0}
+                          onClick={() =>
+                            run(() =>
+                              api.put(`/modules/${m.id}/lessons/order`, {
+                                ids: move(m.lessons, li, -1),
+                              }),
+                            )
+                          }
+                        >
+                          <Icon name="chevronDown" size={16} className="rotate-180" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          aria-label="Move lesson down"
+                          disabled={li === m.lessons.length - 1}
+                          onClick={() =>
+                            run(() =>
+                              api.put(`/modules/${m.id}/lessons/order`, {
+                                ids: move(m.lessons, li, 1),
+                              }),
+                            )
+                          }
+                        >
+                          <Icon name="chevronDown" size={16} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            confirm(
+                              `Delete "${l.title}"? Student progress for it is removed too.`,
+                            ) && run(() => api.delete(`/lessons/${l.id}`))
+                          }
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {manage &&
               (adding === m.id ? (
@@ -355,7 +444,8 @@ export default function CourseContentPage() {
                 />
               ) : (
                 <Button variant="secondary" className="mt-3" onClick={() => setAdding(m.id)}>
-                  + Add lesson
+                  <Icon name="plus" size={16} />
+                  Add lesson
                 </Button>
               ))}
           </Card>

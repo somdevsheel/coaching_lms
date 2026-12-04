@@ -5,7 +5,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { PERMISSIONS } from '@cip/shared-types';
-import { Button, Card, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
+import {
+  Avatar,
+  BackLink,
+  Button,
+  Card,
+  ErrorState,
+  Loading,
+  PageHeader,
+  Person,
+  Stat,
+  StatusBadge,
+  hashIndex,
+} from '@/components/ui';
+import { Icon } from '@/components/icons';
 import { useOptions } from '@/components/options';
 import { api, errorMessage, formatInr } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -31,6 +44,14 @@ interface Course {
   }[];
   _count: { batches: number; enrollments: number };
 }
+
+const SUBJECT_TONES = [
+  'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200',
+  'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200',
+  'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200',
+  'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-200',
+  'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200',
+];
 
 export default function CourseDetail() {
   const { id } = useParams<{ id: string }>();
@@ -61,17 +82,19 @@ export default function CourseDetail() {
 
   return (
     <>
+      <BackLink href="/courses">All courses</BackLink>
       <PageHeader
+        eyebrow={c.code}
         title={c.title}
-        description={`${c.code} · ${formatInr(c.priceInPaise)}${c.durationWeeks ? ` · ${c.durationWeeks} weeks` : ''}`}
+        description={c.category ?? undefined}
         actions={
           <>
             <StatusBadge status={c.status} />
-            <Link
-              href={`/learn/${c.id}`}
-              className="rounded-lg border px-3.5 py-2 text-sm font-medium hover:bg-black/5"
-            >
-              Lessons
+            <Link href={`/learn/${c.id}`}>
+              <Button variant="secondary">
+                <Icon name="book" size={16} />
+                Lessons
+              </Button>
             </Link>
             {can(user, PERMISSIONS.COURSES_PUBLISH) && c.status !== 'PUBLISHED' && (
               <Button loading={status.isPending} onClick={() => status.mutate('PUBLISHED')}>
@@ -103,43 +126,69 @@ export default function CourseDetail() {
           <ErrorState message={errorMessage(status.error)} />
         </div>
       )}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Fee" icon="wallet" tone="green" value={formatInr(c.priceInPaise)} />
+        <Stat
+          label="Duration"
+          icon="clock"
+          tone="violet"
+          value={c.durationWeeks ? `${c.durationWeeks} weeks` : '—'}
+        />
+        <Stat label="Batches" icon="layers" value={c._count.batches} />
+        <Stat label="Enrolments" icon="graduation" tone="amber" value={c._count.enrollments} />
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="About">
-          <p className="whitespace-pre-line text-sm">{c.description || 'No description.'}</p>
-          <p className="muted mt-3 text-sm">
-            {c._count.batches} batches · {c._count.enrollments} enrolments
+        <Card title="About" icon="fileText">
+          <p className="whitespace-pre-line text-sm leading-relaxed">
+            {c.description || <span className="muted">No description yet.</span>}
           </p>
         </Card>
-        <Card title="Subjects">
-          <ul className="text-sm">
-            {c.subjects.map((s) => (
-              <li key={s.subject.id}>
-                {s.subject.name} <span className="muted">({s.subject.code})</span>
-              </li>
-            ))}
-            {!c.subjects.length && <li className="muted">None</li>}
-          </ul>
+        <Card title="Subjects" icon="tag" description={`${c.subjects.length} in this course`}>
+          {c.subjects.length ? (
+            <ul className="flex flex-wrap gap-2">
+              {c.subjects.map((s) => (
+                <li
+                  key={s.subject.id}
+                  className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium ${SUBJECT_TONES[hashIndex(s.subject.name, SUBJECT_TONES.length)]}`}
+                >
+                  {s.subject.name}
+                  <span className="font-mono text-[11px] opacity-70">{s.subject.code}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted text-sm">No subjects linked.</p>
+          )}
         </Card>
-        <Card title="Teachers" className="lg:col-span-2">
+        <Card
+          title="Teachers"
+          icon="presentation"
+          description="Teachers assigned to the course can manage its lessons."
+          className="lg:col-span-2"
+        >
           {can(user, PERMISSIONS.TEACHERS_ASSIGN) && teachers.data ? (
             <div className="space-y-3">
               <div className="flex flex-wrap gap-3">
-                {teachers.data.map((t) => (
-                  <label key={t.value} className="flex items-center gap-1 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={current.includes(t.value)}
-                      onChange={(e) =>
+                {teachers.data.map((t) => {
+                  const on = current.includes(t.value);
+                  return (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
                         setSelected(
-                          e.target.checked
-                            ? [...current, t.value]
-                            : current.filter((x) => x !== t.value),
+                          on ? current.filter((x) => x !== t.value) : [...current, t.value],
                         )
                       }
-                    />
-                    {t.label}
-                  </label>
-                ))}
+                      className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition ${on ? 'border-brand-400 bg-brand-50 font-medium text-brand-800 dark:border-brand-600 dark:bg-brand-500/15 dark:text-brand-100' : 'border-theme surface hover:border-slate-300'}`}
+                    >
+                      <Avatar name={t.label.replace(/\s*\(.*\)$/, '')} size="sm" />
+                      {t.label}
+                      {on && <Icon name="check" size={14} />}
+                    </button>
+                  );
+                })}
               </div>
               {selected && (
                 <Button loading={assign.isPending} onClick={() => assign.mutate(current)}>
@@ -149,10 +198,13 @@ export default function CourseDetail() {
               {assign.error && <ErrorState message={errorMessage(assign.error)} />}
             </div>
           ) : (
-            <ul className="text-sm">
+            <ul className="flex flex-wrap gap-4 text-sm">
               {c.teachers.map((t) => (
-                <li key={t.teacher.id}>{fullName(t.teacher.user.profile)}</li>
+                <li key={t.teacher.id}>
+                  <Person name={fullName(t.teacher.user.profile)} sub={t.teacher.employeeCode} />
+                </li>
               ))}
+              {!c.teachers.length && <li className="muted">No teachers assigned.</li>}
             </ul>
           )}
         </Card>
